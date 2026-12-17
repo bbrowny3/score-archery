@@ -1,0 +1,181 @@
+package com.example.score
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.score.ui.history.HistoryScreen
+import com.example.score.ui.round.CreateRoundScreen
+import com.example.score.ui.scoreboard.ScoreboardScreen
+import com.example.score.ui.scoreboard.ScoreAnalysisScreen
+import com.example.score.ui.scoring.ScoringScreen
+import com.example.score.ui.scoring.ScoringViewModel
+import com.example.score.ui.settings.SettingsScreen
+import com.example.score.ui.theme.ScoreTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            ScoreTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    ArcheryAppNavigation()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArcheryAppNavigation(
+    scoringViewModel: ScoringViewModel = viewModel()
+) {
+    val navController = rememberNavController()
+    val fontScale by scoringViewModel.fontScale.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        scoringViewModel.debugImportZipOnEmulator(context)
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+            density = androidx.compose.ui.platform.LocalDensity.current.density,
+            fontScale = fontScale
+        )
+    ) {
+        NavHost(
+            navController = navController,
+            startDestination = "history"
+        ) {
+            composable("history") {
+                HistoryScreen(
+                    viewModel = scoringViewModel,
+                    onNewRoundClick = {
+                        navController.navigate("create_round")
+                    },
+                    onRoundClick = { roundId ->
+                        navController.navigate("scoreboard/$roundId")
+                    },
+                    onSettingsClick = {
+                        navController.navigate("settings")
+                    }
+                )
+            }
+
+            composable("settings") {
+                SettingsScreen(
+                    viewModel = scoringViewModel,
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable("create_round") {
+                CreateRoundScreen(
+                    viewModel = scoringViewModel,
+                    onStartScoring = { sessionId, title, dateMillis, distance, targetType, arrows, ends, games, bowType ->
+                        if (sessionId != null) {
+                            scoringViewModel.updateTrainingSession(
+                                sessionId = sessionId,
+                                title = title,
+                                dateMillis = dateMillis,
+                                distance = distance,
+                                targetType = targetType,
+                                arrowsPerEnd = arrows,
+                                totalEnds = ends,
+                                gameCount = games,
+                                bowType = bowType,
+                                onUpdated = { firstRoundId ->
+                                    scoringViewModel.editingSession = null
+                                    navController.navigate("scoreboard/$firstRoundId") {
+                                        popUpTo("history")
+                                    }
+                                }
+                            )
+                        } else {
+                            scoringViewModel.createTrainingSession(
+                                title = title,
+                                dateMillis = dateMillis,
+                                distance = distance,
+                                targetType = targetType,
+                                arrowsPerEnd = arrows,
+                                totalEnds = ends,
+                                gameCount = games,
+                                bowType = bowType,
+                                onCreated = { firstRoundId ->
+                                    navController.navigate("scoreboard/$firstRoundId") {
+                                        popUpTo("history")
+                                    }
+                                }
+                            )
+                        }
+                    },
+                    onBackClick = {
+                        scoringViewModel.editingSession = null
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable("scoring") {
+                ScoringScreen(
+                    viewModel = scoringViewModel,
+                    onOpenScoreboard = {
+                        val currentRoundId = scoringViewModel.roundWithEnds.value?.round?.id ?: 0L
+                        navController.navigate("scoreboard/$currentRoundId") {
+                            popUpTo("scoring") { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable("scoreboard/{roundId}") { backStackEntry ->
+                val roundId = backStackEntry.arguments?.getString("roundId")?.toLongOrNull() ?: 0L
+                LaunchedEffect(roundId) {
+                    scoringViewModel.loadRound(roundId)
+                }
+                ScoreboardScreen(
+                    viewModel = scoringViewModel,
+                    onOpenAnalysis = {
+                        navController.navigate("score_analysis")
+                    },
+                    onBackToHistory = {
+                        navController.navigate("history") {
+                            popUpTo("history") { inclusive = true }
+                        }
+                    },
+                    onEditEnd = { index ->
+                        scoringViewModel.selectEnd(index)
+                        navController.navigate("scoring")
+                    }
+                )
+            }
+
+            composable("score_analysis") {
+                ScoreAnalysisScreen(
+                    viewModel = scoringViewModel,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+}
