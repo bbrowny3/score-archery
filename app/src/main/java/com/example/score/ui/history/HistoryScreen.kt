@@ -1,5 +1,6 @@
 package com.example.score.ui.history
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +20,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -64,7 +65,7 @@ fun HistoryScreen(
     var sessionForMenu by remember { mutableStateOf<SessionWithRoundsAndEnds?>(null) }
     var sessionToDelete by remember { mutableStateOf<SessionWithRoundsAndEnds?>(null) }
 
-    // Filter States (Always Visible at Top, Search TextField Removed)
+    // Filter States (Always Visible at Top, Search TextField & Target Filter & Title Label Removed)
     var filterBowType by remember { mutableStateOf<String?>(null) }
     var filterDistance by remember { mutableStateOf<String?>(null) }
 
@@ -104,27 +105,26 @@ fun HistoryScreen(
                 .padding(paddingValues)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Filter Panel (Always Visible at Top)
+                // Filter Panel (Always Visible at Top, Title Label Removed)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("絞り込みフィルター", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             TextButton(
                                 onClick = {
                                     filterBowType = null
                                     filterDistance = null
                                 },
                                 contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.height(24.dp)
+                                modifier = Modifier.height(20.dp)
                             ) {
                                 Text("リセット", fontSize = 10.sp)
                             }
@@ -134,34 +134,53 @@ fun HistoryScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text("種目:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 2.dp))
+                            Text("種目:", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 2.dp))
                             listOf(null to "すべて", "RC" to "RC", "CP" to "CP", "BB" to "BB").forEach { (code, label) ->
-                                FilterChip(
-                                    selected = filterBowType == code,
+                                val isSelected = filterBowType == code
+                                Surface(
                                     onClick = { filterBowType = code },
-                                    label = { Text(label, fontSize = 9.5.sp) },
+                                    shape = CircleShape,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                                     modifier = Modifier.height(22.dp)
-                                )
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(label, fontSize = 9.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                                    }
+                                }
                             }
                         }
 
-                        // Distance filter (Compact Single Row, tightened to fit without right-side cut off)
+                        // Distance filter (Compact Single Row for all 7 options: すべて, 70m, 50m, 30m, 25m, 18m, Field)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text("距離:", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 1.dp))
+                            Text("距離:", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 2.dp))
                             listOf(null to "すべて", "70m" to "70m", "50m" to "50m", "30m" to "30m", "25m" to "25m", "18m" to "18m", "Field" to "Field").forEach { (code, label) ->
-                                FilterChip(
-                                    selected = filterDistance == code,
+                                val isSelected = filterDistance == code
+                                Surface(
                                     onClick = { filterDistance = code },
-                                    label = { Text(label, fontSize = 8.5.sp, maxLines = 1, softWrap = false) },
-                                    modifier = Modifier.height(22.dp),
-                                    shape = CircleShape
-                                )
+                                    shape = CircleShape,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                                    modifier = Modifier.height(22.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(label, fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                                    }
+                                }
                             }
                         }
                     }

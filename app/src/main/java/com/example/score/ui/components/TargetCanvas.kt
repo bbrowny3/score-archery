@@ -276,10 +276,11 @@ fun TargetCanvas(
         if (isDragging && dragPos != null) {
             val dPos = dragPos!!
 
-            // 1. Magnifying Glass Loupe Lens (Radius 70dp, Offset above finger by 80dp)
+            // 1. Magnifying Glass Loupe Lens (Radius 70dp, Positioned to the LEFT of finger by 110dp)
             val loupeRadius = 70.dp.toPx()
-            val loupeCenterY = (dPos.y - 100.dp.toPx()).coerceAtLeast(loupeRadius + 10.dp.toPx())
-            val loupeCenter = Offset(dPos.x, loupeCenterY)
+            val loupeCenterX = (dPos.x - 110.dp.toPx()).coerceAtLeast(loupeRadius + 10.dp.toPx())
+            val loupeCenterY = dPos.y.coerceIn(loupeRadius + 10.dp.toPx(), size.height - loupeRadius - 10.dp.toPx())
+            val loupeCenter = Offset(loupeCenterX, loupeCenterY)
 
             val clipPath = Path().apply {
                 addOval(androidx.compose.ui.geometry.Rect(loupeCenter, loupeRadius))
