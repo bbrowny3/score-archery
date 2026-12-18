@@ -362,12 +362,13 @@ fun ScoreAnalysisTarget(
         val cy = size.height / 2f
         val maxRadius = min(cx, cy)
 
-        // Draw standard target face
+        // Draw correct single target face for analysis:
+        // WA_3_SPOT and WA_6_RING both use a single 6-ring target face (draw6RingTarget)
         when (targetType) {
-            TargetType.WA_10_RING, TargetType.WA_3_SPOT -> {
+            TargetType.WA_10_RING -> {
                 draw10RingTarget(cx, cy, maxRadius)
             }
-            TargetType.WA_6_RING -> {
+            TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
                 draw6RingTarget(cx, cy, maxRadius)
             }
             TargetType.WA_FIELD -> {

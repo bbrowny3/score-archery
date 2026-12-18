@@ -93,9 +93,7 @@ data class Shot(
 
 fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): Int {
     if (scoringRing == -1) return 0
-    val isIndoor = targetType == TargetType.WA_3_SPOT ||
-                   targetType == TargetType.WA_6_RING ||
-                   (targetType == TargetType.WA_10_RING && (distance == "18m" || distance == "25m"))
+    val isCp18m = bowType == "CP" && distance == "18m"
 
     return when (targetType) {
         TargetType.WA_FIELD -> {
@@ -112,7 +110,7 @@ fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: Strin
         TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
             when (scoringRing) {
                 0 -> 10
-                1 -> 10
+                1 -> if (isCp18m) 9 else 10
                 2 -> 9
                 3 -> 8
                 4 -> 7
@@ -121,34 +119,19 @@ fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: Strin
             }
         }
         TargetType.WA_10_RING -> {
-            if (bowType == "RC" || bowType == "BB") {
-                when (scoringRing) {
-                    0, 1 -> 10
-                    2 -> 9
-                    3 -> 8
-                    4 -> 7
-                    5 -> 6
-                    6 -> 5
-                    7 -> 4
-                    8 -> 3
-                    9 -> 2
-                    10 -> 1
-                    else -> 0
-                }
-            } else {
-                when (scoringRing) {
-                    0, 1 -> 10
-                    2 -> 9
-                    3 -> 8
-                    4 -> 7
-                    5 -> 6
-                    6 -> 5
-                    7 -> 4
-                    8 -> 3
-                    9 -> 2
-                    10 -> 1
-                    else -> 0
-                }
+            when (scoringRing) {
+                0 -> 10
+                1 -> if (isCp18m) 9 else 10
+                2 -> 9
+                3 -> 8
+                4 -> 7
+                5 -> 6
+                6 -> 5
+                7 -> 4
+                8 -> 3
+                9 -> 2
+                10 -> 1
+                else -> 0
             }
         }
     }
@@ -156,9 +139,7 @@ fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: Strin
 
 fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): String {
     if (scoringRing == -1) return "M"
-    val isIndoor = targetType == TargetType.WA_3_SPOT ||
-                   targetType == TargetType.WA_6_RING ||
-                   (targetType == TargetType.WA_10_RING && (distance == "18m" || distance == "25m"))
+    val isCp18m = bowType == "CP" && distance == "18m"
 
     return when (targetType) {
         TargetType.WA_FIELD -> {
@@ -174,8 +155,8 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
         }
         TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
             when (scoringRing) {
-                0 -> "X"
-                1 -> "10"
+                0 -> if (isCp18m) "10" else "X"
+                1 -> if (isCp18m) "9" else "10"
                 2 -> "9"
                 3 -> "8"
                 4 -> "7"
@@ -184,36 +165,19 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
             }
         }
         TargetType.WA_10_RING -> {
-            if (bowType == "RC" || bowType == "BB") {
-                when (scoringRing) {
-                    0 -> "X"
-                    1 -> "10"
-                    2 -> "9"
-                    3 -> "8"
-                    4 -> "7"
-                    5 -> "6"
-                    6 -> "5"
-                    7 -> "4"
-                    8 -> "3"
-                    9 -> "2"
-                    10 -> "1"
-                    else -> "M"
-                }
-            } else {
-                when (scoringRing) {
-                    0 -> "X"
-                    1 -> "10"
-                    2 -> "9"
-                    3 -> "8"
-                    4 -> "7"
-                    5 -> "6"
-                    6 -> "5"
-                    7 -> "4"
-                    8 -> "3"
-                    9 -> "2"
-                    10 -> "1"
-                    else -> "M"
-                }
+            when (scoringRing) {
+                0 -> if (isCp18m) "10" else "X"
+                1 -> if (isCp18m) "9" else "10"
+                2 -> "9"
+                3 -> "8"
+                4 -> "7"
+                5 -> "6"
+                6 -> "5"
+                7 -> "4"
+                8 -> "3"
+                9 -> "2"
+                10 -> "1"
+                else -> "M"
             }
         }
     }
