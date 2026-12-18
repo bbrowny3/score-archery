@@ -2,10 +2,11 @@ package com.example.score.ui.scoreboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -61,7 +62,7 @@ import com.example.score.ui.components.getShotBadgeTextColor
 import com.example.score.ui.components.shotOrderColor
 import com.example.score.ui.scoring.ScoringViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ScoreAnalysisScreen(
     viewModel: ScoringViewModel,
@@ -202,43 +203,46 @@ fun ScoreAnalysisScreen(
                     }
                 }
 
-                // Legend Row (凡例) when colorMode is SHOT_ORDER or END_ORDER
+                // Legend Section (凡例) wrapping into multiple lines (FlowRow) without horizontal scrolling
                 if (colorMode == AnalysisColorMode.SHOT_ORDER) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = "凡例:",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
-                        (1..6).forEach { shotNum ->
-                            val color = shotOrderColor(shotNum)
-                            val isSelected = (selectedHighlightShotNumber == shotNum)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedHighlightShotNumber = if (isSelected) null else shotNum
-                                },
-                                label = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .background(color, CircleShape)
-                                        )
-                                        Text("${shotNum}射目", fontSize = 10.sp)
-                                    }
-                                },
-                                modifier = Modifier.height(28.dp)
-                            )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            (1..6).forEach { shotNum ->
+                                val color = shotOrderColor(shotNum)
+                                val isSelected = (selectedHighlightShotNumber == shotNum)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedHighlightShotNumber = if (isSelected) null else shotNum
+                                    },
+                                    label = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .background(color, CircleShape)
+                                            )
+                                            Text("${shotNum}射目", fontSize = 10.sp)
+                                        }
+                                    },
+                                    modifier = Modifier.height(28.dp)
+                                )
+                            }
                         }
                     }
                 } else if (colorMode == AnalysisColorMode.END_ORDER) {
@@ -247,41 +251,44 @@ fun ScoreAnalysisScreen(
                             r.endsWithShots.map { e -> Pair(r.round.gameNumber, e.end.endNumber) }
                         }
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = "凡例:",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
-                        roundEndPairs.forEachIndexed { idx, pair ->
-                            val color = endOrderColor(idx)
-                            val isSelected = (selectedHighlightEndIndex == idx)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedHighlightEndIndex = if (isSelected) null else idx
-                                },
-                                label = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .background(color, CircleShape)
-                                        )
-                                        Text("End ${pair.second}", fontSize = 10.sp)
-                                    }
-                                },
-                                modifier = Modifier.height(28.dp)
-                            )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            roundEndPairs.forEachIndexed { idx, pair ->
+                                val color = endOrderColor(idx)
+                                val isSelected = (selectedHighlightEndIndex == idx)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedHighlightEndIndex = if (isSelected) null else idx
+                                    },
+                                    label = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .background(color, CircleShape)
+                                            )
+                                            Text("${pair.first}-${pair.second}", fontSize = 10.sp)
+                                        }
+                                    },
+                                    modifier = Modifier.height(28.dp)
+                                )
+                            }
                         }
                     }
                 }

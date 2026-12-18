@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.score.data.SessionWithRoundsAndEnds
-import com.example.score.data.TargetType
 import com.example.score.ui.components.BowTypeBadge
 import com.example.score.ui.components.bowTypeMarkColor
 import com.example.score.ui.scoring.ScoringViewModel
@@ -65,11 +64,9 @@ fun HistoryScreen(
     var sessionForMenu by remember { mutableStateOf<SessionWithRoundsAndEnds?>(null) }
     var sessionToDelete by remember { mutableStateOf<SessionWithRoundsAndEnds?>(null) }
 
-    // Filter States
-    var showFilterPanel by remember { mutableStateOf(false) }
+    // Filter States (Always Visible at Top, Search TextField Removed)
     var filterBowType by remember { mutableStateOf<String?>(null) }
     var filterDistance by remember { mutableStateOf<String?>(null) }
-    var filterTargetType by remember { mutableStateOf<TargetType?>(null) }
 
     val filteredSessions = sessionsList.filter { sessionItem ->
         val rounds = sessionItem.roundsWithEnds
@@ -77,20 +74,14 @@ fun HistoryScreen(
 
         val matchBow = filterBowType.isNullOrBlank() || firstRound?.bowType == filterBowType
         val matchDist = filterDistance.isNullOrBlank() || firstRound?.distance == filterDistance
-        val matchTarget = filterTargetType == null || firstRound?.targetType == filterTargetType
 
-        matchBow && matchDist && matchTarget
+        matchBow && matchDist
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("スコア記録", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = { showFilterPanel = !showFilterPanel }) {
-                        Text("🔍", fontSize = 20.sp)
-                    }
-                }
+                title = { Text("スコア記録", fontWeight = FontWeight.Bold) }
             )
         },
         floatingActionButton = {
@@ -113,67 +104,64 @@ fun HistoryScreen(
                 .padding(paddingValues)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Filter Panel
-                if (showFilterPanel) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("絞り込みフィルター", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                TextButton(onClick = {
+                // Filter Panel (Always Visible at Top)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("絞り込みフィルター", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            TextButton(
+                                onClick = {
                                     filterBowType = null
                                     filterDistance = null
-                                    filterTargetType = null
-                                }) {
-                                    Text("リセット", fontSize = 11.sp)
-                                }
+                                },
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Text("リセット", fontSize = 10.sp)
                             }
+                        }
 
-                            // Bow Type filter
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("種目:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                listOf(null to "すべて", "RC" to "RC", "CP" to "CP", "BB" to "BB").forEach { (code, label) ->
-                                    FilterChip(
-                                        selected = filterBowType == code,
-                                        onClick = { filterBowType = code },
-                                        label = { Text(label, fontSize = 10.sp) },
-                                        modifier = Modifier.height(24.dp)
-                                    )
-                                }
+                        // Bow Type filter
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text("種目:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 2.dp))
+                            listOf(null to "すべて", "RC" to "RC", "CP" to "CP", "BB" to "BB").forEach { (code, label) ->
+                                FilterChip(
+                                    selected = filterBowType == code,
+                                    onClick = { filterBowType = code },
+                                    label = { Text(label, fontSize = 9.5.sp) },
+                                    modifier = Modifier.height(22.dp)
+                                )
                             }
+                        }
 
-                            // Distance filter
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("距離:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                listOf(null to "すべて", "70m" to "70m", "50m" to "50m", "18m" to "18m", "Field" to "Field").forEach { (code, label) ->
-                                    FilterChip(
-                                        selected = filterDistance == code,
-                                        onClick = { filterDistance = code },
-                                        label = { Text(label, fontSize = 10.sp) },
-                                        modifier = Modifier.height(24.dp)
-                                    )
-                                }
-                            }
-
-                            // Target Type filter
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("的:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                listOf(null to "すべて", TargetType.WA_10_RING to "10-Ring", TargetType.WA_3_SPOT to "3-Spot", TargetType.WA_FIELD to "Field").forEach { (code, label) ->
-                                    FilterChip(
-                                        selected = filterTargetType == code,
-                                        onClick = { filterTargetType = code },
-                                        label = { Text(label, fontSize = 10.sp) },
-                                        modifier = Modifier.height(24.dp)
-                                    )
-                                }
+                        // Distance filter (Compact Single Row, tightened to fit without right-side cut off)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text("距離:", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 1.dp))
+                            listOf(null to "すべて", "70m" to "70m", "50m" to "50m", "30m" to "30m", "25m" to "25m", "18m" to "18m", "Field" to "Field").forEach { (code, label) ->
+                                FilterChip(
+                                    selected = filterDistance == code,
+                                    onClick = { filterDistance = code },
+                                    label = { Text(label, fontSize = 8.5.sp, maxLines = 1, softWrap = false) },
+                                    modifier = Modifier.height(22.dp),
+                                    shape = CircleShape
+                                )
                             }
                         }
                     }
@@ -205,7 +193,6 @@ fun HistoryScreen(
                             val firstRound = rounds.firstOrNull()?.round
                             val dateStr = dateFormat.format(Date(session.dateMillis))
 
-                            // Sum of all shots across ALL rounds in this session using getScoreValue
                             val totalScore = rounds.sumOf { r ->
                                 r.endsWithShots.sumOf { e -> e.shots.sumOf { s -> s.getScoreValue(r.round) } }
                             }
@@ -215,7 +202,6 @@ fun HistoryScreen(
                             val totalArrows = rounds.sumOf { r -> r.round.totalEnds * r.round.arrowsPerEnd }
                             val endsPerRound = firstRound?.totalEnds ?: 6
 
-                            // Subtitle formatted as: 72射（2R×6E）
                             val subtitleText = "${totalArrows}射（${roundCount}R×${endsPerRound}E）"
 
                             Column(
@@ -236,7 +222,6 @@ fun HistoryScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    // Left: Date Title, BowBadge + Distance + Subtitle
                                     Column(
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -269,7 +254,6 @@ fun HistoryScreen(
                                             )
                                         }
                                     }
-                                    // Right: Combined Score formatted as Score:〇 (Strictly 1 line)
                                     Text(
                                         text = "Score:$totalScore",
                                         fontSize = 15.sp,

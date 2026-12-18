@@ -11,7 +11,7 @@ enum class TargetType(val displayName: String, val maxScore: Int) {
     WA_10_RING("WA 10-Ring (122cm/80cm/60cm/40cm)", 10),
     WA_6_RING("WA 6-Ring (80cm/60cm)", 10),
     WA_3_SPOT("WA 3-Spot Vertical", 10),
-    WA_FIELD("WA Field (Black Center / Yellow Outer)", 6)
+    WA_FIELD("WA Field", 6)
 }
 
 @Entity(tableName = "training_sessions")
@@ -59,7 +59,7 @@ data class Round(
 data class End(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val roundId: Long,
-    val endNumber: Int
+    val endNumber: Int = 1
 )
 
 @Entity(
@@ -77,38 +77,117 @@ data class End(
 data class Shot(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val endId: Long,
-    val shotNumber: Int,
-    val scoringRing: Int, // Raw ring index (0=X/6, 1=10/5, etc.)
-    val xRatio: Float? = null, // -1.0 to 1.0 relative to target center
-    val yRatio: Float? = null  // -1.0 to 1.0 relative to target center
+    val shotNumber: Int = 1,
+    val scoringRing: Int = 0, // 0: X/10, 1: 10, 2: 9, 3: 8, ... -1: Miss
+    val xRatio: Float? = null,
+    val yRatio: Float? = null
 ) {
+    fun getScoreValue(round: Round): Int {
+        return calculateScoreValue(scoringRing, round.targetType, round.bowType, round.distance)
+    }
+
     fun getScoreText(round: Round): String {
         return calculateScoreText(scoringRing, round.targetType, round.bowType, round.distance)
     }
+}
 
-    fun getScoreValue(round: Round): Int {
-        return calculateScoreValue(scoringRing, round.targetType, round.bowType, round.distance)
+fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): Int {
+    if (scoringRing == -1) return 0
+    val isIndoor = targetType == TargetType.WA_3_SPOT ||
+                   targetType == TargetType.WA_6_RING ||
+                   (targetType == TargetType.WA_10_RING && (distance == "18m" || distance == "25m"))
+
+    return when (targetType) {
+        TargetType.WA_FIELD -> {
+            when (scoringRing) {
+                0 -> 6
+                1 -> 5
+                2 -> 4
+                3 -> 3
+                4 -> 2
+                5 -> 1
+                else -> 0
+            }
+        }
+        TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
+            when (scoringRing) {
+                0 -> 10
+                1 -> 10
+                2 -> 9
+                3 -> 8
+                4 -> 7
+                5 -> 6
+                else -> 0
+            }
+        }
+        TargetType.WA_10_RING -> {
+            if (bowType == "RC" || bowType == "BB") {
+                when (scoringRing) {
+                    0, 1 -> 10
+                    2 -> 9
+                    3 -> 8
+                    4 -> 7
+                    5 -> 6
+                    6 -> 5
+                    7 -> 4
+                    8 -> 3
+                    9 -> 2
+                    10 -> 1
+                    else -> 0
+                }
+            } else {
+                when (scoringRing) {
+                    0, 1 -> 10
+                    2 -> 9
+                    3 -> 8
+                    4 -> 7
+                    5 -> 6
+                    6 -> 5
+                    7 -> 4
+                    8 -> 3
+                    9 -> 2
+                    10 -> 1
+                    else -> 0
+                }
+            }
+        }
     }
 }
 
 fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): String {
-    if (targetType == TargetType.WA_FIELD) {
-        return when (scoringRing) {
-            0 -> "6"
-            1 -> "5"
-            2 -> "4"
-            3 -> "3"
-            4 -> "2"
-            5 -> "1"
-            else -> "M"
+    if (scoringRing == -1) return "M"
+    val isIndoor = targetType == TargetType.WA_3_SPOT ||
+                   targetType == TargetType.WA_6_RING ||
+                   (targetType == TargetType.WA_10_RING && (distance == "18m" || distance == "25m"))
+
+    return when (targetType) {
+        TargetType.WA_FIELD -> {
+            when (scoringRing) {
+                0 -> "6"
+                1 -> "5"
+                2 -> "4"
+                3 -> "3"
+                4 -> "2"
+                5 -> "1"
+                else -> "M"
+            }
         }
-    } else {
-        val isIndoor = distance in setOf("18m", "25m") || distance.contains("18") || distance.contains("25")
-        if (isIndoor) {
-            if (bowType == "CP") {
-                return when (scoringRing) {
-                    0 -> "10"
-                    1 -> "9"
+        TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
+            when (scoringRing) {
+                0 -> "X"
+                1 -> "10"
+                2 -> "9"
+                3 -> "8"
+                4 -> "7"
+                5 -> "6"
+                else -> "M"
+            }
+        }
+        TargetType.WA_10_RING -> {
+            if (bowType == "RC" || bowType == "BB") {
+                when (scoringRing) {
+                    0 -> "X"
+                    1 -> "10"
                     2 -> "9"
                     3 -> "8"
                     4 -> "7"
@@ -121,8 +200,9 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
                     else -> "M"
                 }
             } else {
-                return when (scoringRing) {
-                    0, 1 -> "10"
+                when (scoringRing) {
+                    0 -> "X"
+                    1 -> "10"
                     2 -> "9"
                     3 -> "8"
                     4 -> "7"
@@ -135,95 +215,13 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
                     else -> "M"
                 }
             }
-        } else {
-            return when (scoringRing) {
-                0 -> "X"
-                1 -> "10"
-                2 -> "9"
-                3 -> "8"
-                4 -> "7"
-                5 -> "6"
-                6 -> "5"
-                7 -> "4"
-                8 -> "3"
-                9 -> "2"
-                10 -> "1"
-                else -> "M"
-            }
         }
     }
 }
-
-fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): Int {
-    if (targetType == TargetType.WA_FIELD) {
-        return when (scoringRing) {
-            0 -> 6
-            1 -> 5
-            2 -> 4
-            3 -> 3
-            4 -> 2
-            5 -> 1
-            else -> 0
-        }
-    } else {
-        val isIndoor = distance in setOf("18m", "25m") || distance.contains("18") || distance.contains("25")
-        if (isIndoor && bowType == "CP") {
-            return when (scoringRing) {
-                0 -> 10
-                1 -> 9
-                2 -> 9
-                3 -> 8
-                4 -> 7
-                5 -> 6
-                6 -> 5
-                7 -> 4
-                8 -> 3
-                9 -> 2
-                10 -> 1
-                else -> 0
-            }
-        } else {
-            return when (scoringRing) {
-                0 -> 10
-                1 -> 10
-                2 -> 9
-                3 -> 8
-                4 -> 7
-                5 -> 6
-                6 -> 5
-                7 -> 4
-                8 -> 3
-                9 -> 2
-                10 -> 1
-                else -> 0
-            }
-        }
-    }
-}
-
-data class EndWithShots(
-    @Embedded val end: End,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "endId"
-    )
-    val shots: List<Shot>
-)
-
-data class RoundWithEnds(
-    @Embedded val round: Round,
-    @Relation(
-        entity = End::class,
-        parentColumn = "id",
-        entityColumn = "roundId"
-    )
-    val endsWithShots: List<EndWithShots>
-)
 
 data class SessionWithRounds(
     @Embedded val session: TrainingSession,
     @Relation(
-        entity = Round::class,
         parentColumn = "id",
         entityColumn = "sessionId"
     )
@@ -238,6 +236,25 @@ data class SessionWithRoundsAndEnds(
         entityColumn = "sessionId"
     )
     val roundsWithEnds: List<RoundWithEnds>
+)
+
+data class RoundWithEnds(
+    @Embedded val round: Round,
+    @Relation(
+        entity = End::class,
+        parentColumn = "id",
+        entityColumn = "roundId"
+    )
+    val endsWithShots: List<EndWithShots>
+)
+
+data class EndWithShots(
+    @Embedded val end: End,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "endId"
+    )
+    val shots: List<Shot>
 )
 
 data class RoundWithSessionAndEnds(

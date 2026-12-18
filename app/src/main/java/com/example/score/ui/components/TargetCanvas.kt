@@ -1,6 +1,7 @@
 package com.example.score.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.aspectRatio
@@ -9,23 +10,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.score.data.Shot
 import com.example.score.data.TargetType
+import com.example.score.data.calculateScoreText
 import kotlin.math.sqrt
 
 // WA Target Colors
@@ -89,6 +97,14 @@ fun TargetCanvas(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
+    // Drag-to-Position & Press-and-Hold Loupe State
+    var isDragging by remember { mutableStateOf(false) }
+    var dragPos by remember { mutableStateOf<Offset?>(null) }
+    var candidateScoreText by remember { mutableStateOf("") }
+    var candidateRing by remember { mutableStateOf(-1) }
+    var candidateXRatio by remember { mutableFloatStateOf(0f) }
+    var candidateYRatio by remember { mutableFloatStateOf(0f) }
+
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -96,16 +112,66 @@ fun TargetCanvas(
             .padding(16.dp)
             .pointerInput(targetType, arrowsPerEnd, bowType, distance) {
                 detectTransformGestures { _, pan, zoom, _ ->
-                    val newScale = (scale * zoom).coerceIn(1f, 5f)
-                    if (newScale == 1f) {
-                        offsetX = 0f
-                        offsetY = 0f
-                    } else {
-                        offsetX += pan.x
-                        offsetY += pan.y
+                    if (!isDragging) {
+                        val newScale = (scale * zoom).coerceIn(1f, 5f)
+                        if (newScale == 1f) {
+                            offsetX = 0f
+                            offsetY = 0f
+                        } else {
+                            offsetX += pan.x
+                            offsetY += pan.y
+                        }
+                        scale = newScale
                     }
-                    scale = newScale
                 }
+            }
+            .pointerInput(targetType, arrowsPerEnd, bowType, distance, scale, offsetX, offsetY) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        isDragging = true
+                        dragPos = offset
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val maxRadius = minOf(cx, cy)
+                        val unzoomedX = (offset.x - cx - offsetX) / scale + cx
+                        val unzoomedY = (offset.y - cy - offsetY) / scale + cy
+
+                        val (scoringRing, xRatio, yRatio) = calculateScoreAndCoords(
+                            unzoomedX, unzoomedY, cx, cy, maxRadius, targetType, arrowsPerEnd, bowType, distance
+                        )
+                        candidateRing = scoringRing
+                        candidateXRatio = xRatio
+                        candidateYRatio = yRatio
+                        candidateScoreText = calculateScoreText(scoringRing, targetType, bowType, distance)
+                    },
+                    onDrag = { change, _ ->
+                        dragPos = change.position
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val maxRadius = minOf(cx, cy)
+                        val unzoomedX = (change.position.x - cx - offsetX) / scale + cx
+                        val unzoomedY = (change.position.y - cy - offsetY) / scale + cy
+
+                        val (scoringRing, xRatio, yRatio) = calculateScoreAndCoords(
+                            unzoomedX, unzoomedY, cx, cy, maxRadius, targetType, arrowsPerEnd, bowType, distance
+                        )
+                        candidateRing = scoringRing
+                        candidateXRatio = xRatio
+                        candidateYRatio = yRatio
+                        candidateScoreText = calculateScoreText(scoringRing, targetType, bowType, distance)
+                    },
+                    onDragEnd = {
+                        if (isDragging && dragPos != null) {
+                            onShotAdded(candidateRing, candidateXRatio, candidateYRatio)
+                        }
+                        isDragging = false
+                        dragPos = null
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        dragPos = null
+                    }
+                )
             }
             .pointerInput(targetType, arrowsPerEnd, bowType, distance, scale, offsetX, offsetY) {
                 detectTapGestures(
@@ -115,17 +181,19 @@ fun TargetCanvas(
                         offsetY = 0f
                     },
                     onTap = { offset ->
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val maxRadius = minOf(cx, cy)
+                        if (!isDragging) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val maxRadius = minOf(cx, cy)
 
-                        val unzoomedX = (offset.x - cx - offsetX) / scale + cx
-                        val unzoomedY = (offset.y - cy - offsetY) / scale + cy
+                            val unzoomedX = (offset.x - cx - offsetX) / scale + cx
+                            val unzoomedY = (offset.y - cy - offsetY) / scale + cy
 
-                        val (scoringRing, xRatio, yRatio) = calculateScoreAndCoords(
-                            unzoomedX, unzoomedY, cx, cy, maxRadius, targetType, arrowsPerEnd, bowType, distance
-                        )
-                        onShotAdded(scoringRing, xRatio, yRatio)
+                            val (scoringRing, xRatio, yRatio) = calculateScoreAndCoords(
+                                unzoomedX, unzoomedY, cx, cy, maxRadius, targetType, arrowsPerEnd, bowType, distance
+                            )
+                            onShotAdded(scoringRing, xRatio, yRatio)
+                        }
                     }
                 )
             }
@@ -201,6 +269,111 @@ fun TargetCanvas(
                         )
                     }
                 }
+            }
+        }
+
+        // Draw Press-and-Hold Zoom Loupe & Candidate Score Tooltip while Dragging
+        if (isDragging && dragPos != null) {
+            val dPos = dragPos!!
+
+            // 1. Magnifying Glass Loupe Lens (Radius 70dp, Offset above finger by 80dp)
+            val loupeRadius = 70.dp.toPx()
+            val loupeCenterY = (dPos.y - 100.dp.toPx()).coerceAtLeast(loupeRadius + 10.dp.toPx())
+            val loupeCenter = Offset(dPos.x, loupeCenterY)
+
+            val clipPath = Path().apply {
+                addOval(androidx.compose.ui.geometry.Rect(loupeCenter, loupeRadius))
+            }
+
+            clipPath(clipPath) {
+                // Background fill inside loupe
+                drawCircle(color = Color(0xFF1E1E1E), radius = loupeRadius, center = loupeCenter)
+
+                // Magnified target view inside loupe (2.8x zoom)
+                translate(left = loupeCenter.x - dPos.x, top = loupeCenter.y - dPos.y) {
+                    scale(scale = 2.8f, pivot = dPos) {
+                        translate(left = offsetX, top = offsetY) {
+                            scale(scale = scale, pivot = Offset(cx, cy)) {
+                                when (targetType) {
+                                    TargetType.WA_10_RING -> draw10RingTarget(cx, cy, maxRadius)
+                                    TargetType.WA_6_RING -> draw6RingTarget(cx, cy, maxRadius)
+                                    TargetType.WA_3_SPOT -> {
+                                        if (arrowsPerEnd <= 3) {
+                                            val spotRadius = maxRadius * 0.30f
+                                            val dy = maxRadius * 0.64f
+                                            draw6RingTarget(cx, cy - dy, spotRadius)
+                                            draw6RingTarget(cx, cy, spotRadius)
+                                            draw6RingTarget(cx, cy + dy, spotRadius)
+                                        } else {
+                                            val spotRadius = maxRadius * 0.26f
+                                            val dx = maxRadius * 0.30f
+                                            val dy = maxRadius * 0.60f
+                                            draw6RingTarget(cx - dx, cy - dy, spotRadius)
+                                            draw6RingTarget(cx - dx, cy, spotRadius)
+                                            draw6RingTarget(cx - dx, cy + dy, spotRadius)
+                                            draw6RingTarget(cx + dx, cy - dy, spotRadius)
+                                            draw6RingTarget(cx + dx, cy, spotRadius)
+                                            draw6RingTarget(cx + dx, cy + dy, spotRadius)
+                                        }
+                                    }
+                                    TargetType.WA_FIELD -> drawFieldTarget(cx, cy, maxRadius)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Precision Crosshair inside Loupe
+                val crosshairSize = 16.dp.toPx()
+                drawLine(Color.White, Offset(loupeCenter.x - crosshairSize - 1, loupeCenter.y), Offset(loupeCenter.x + crosshairSize + 1, loupeCenter.y), strokeWidth = 4.dp.toPx())
+                drawLine(Color.White, Offset(loupeCenter.x, loupeCenter.y - crosshairSize - 1), Offset(loupeCenter.x, loupeCenter.y + crosshairSize + 1), strokeWidth = 4.dp.toPx())
+                drawLine(Color.Red, Offset(loupeCenter.x - crosshairSize, loupeCenter.y), Offset(loupeCenter.x + crosshairSize, loupeCenter.y), strokeWidth = 2.dp.toPx())
+                drawLine(Color.Red, Offset(loupeCenter.x, loupeCenter.y - crosshairSize), Offset(loupeCenter.x, loupeCenter.y + crosshairSize), strokeWidth = 2.dp.toPx())
+            }
+
+            // Outer white border and shadow ring for Loupe Lens
+            drawCircle(color = Color.White, radius = loupeRadius, center = loupeCenter, style = Stroke(width = 3.dp.toPx()))
+            drawCircle(color = Color.Black.copy(alpha = 0.5f), radius = loupeRadius + 1.5.dp.toPx(), center = loupeCenter, style = Stroke(width = 1.dp.toPx()))
+
+            // 2. Candidate Score Floating Tooltip Badge (e.g., "10", "X", "9")
+            if (candidateScoreText.isNotEmpty()) {
+                val badgeColor = getShotBadgeColor(targetType, candidateScoreText)
+                val badgeTextColor = getShotBadgeTextColor(targetType, candidateScoreText)
+
+                val textResult = textMeasurer.measure(
+                    text = " $candidateScoreText ",
+                    style = TextStyle(color = badgeTextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                )
+
+                val badgeWidth = textResult.size.width.toFloat() + 20.dp.toPx()
+                val badgeHeight = textResult.size.height.toFloat() + 10.dp.toPx()
+                val badgeLeft = loupeCenter.x - badgeWidth / 2f
+                val badgeTop = loupeCenter.y - loupeRadius - badgeHeight - 6.dp.toPx()
+
+                // Badge background
+                drawRoundRect(
+                    color = badgeColor,
+                    topLeft = Offset(badgeLeft, badgeTop),
+                    size = Size(badgeWidth, badgeHeight),
+                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                )
+                // Badge border
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = Offset(badgeLeft, badgeTop),
+                    size = Size(badgeWidth, badgeHeight),
+                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+
+                // Badge Score Text
+                drawText(
+                    textLayoutResult = textResult,
+                    topLeft = Offset(
+                        badgeLeft + (badgeWidth - textResult.size.width) / 2f,
+                        badgeTop + (badgeHeight - textResult.size.height) / 2f
+                    )
+                )
             }
         }
     }
@@ -357,10 +530,6 @@ internal fun calculateScoreAndCoords(
 
     val xRatio = (touchX - cx) / maxRadius
     val yRatio = (touchY - cy) / maxRadius
-
-    val isIndoor = targetType == TargetType.WA_3_SPOT ||
-                   targetType == TargetType.WA_6_RING ||
-                   (targetType == TargetType.WA_10_RING && (distance == "18m" || distance == "25m"))
 
     val scoringRing = when (targetType) {
         TargetType.WA_10_RING -> {

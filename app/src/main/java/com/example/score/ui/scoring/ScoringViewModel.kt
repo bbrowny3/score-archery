@@ -98,27 +98,28 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun debugImportZipOnEmulator(context: Context) {
+    fun debugImportCsvOnEmulator(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
-            val file = File(context.getExternalFilesDir(null), "MyTargets_backup_2026_12_16_23_09_32.zip")
-            Log.d("DEBUG_ZIP_IMPORT", "ZIP exists: ${file.exists()}, size: ${file.length()}")
+            val file = File(context.getExternalFilesDir(null), "archery_score_export_20261218_083222Test.csv")
+            Log.d("DEBUG_CSV_IMPORT", "CSV exists: ${file.exists()}, size: ${file.length()}")
             if (file.exists()) {
                 try {
                     scoreDao.deleteAllSessions()
-                    val uri = Uri.fromFile(file)
                     val database = AppDatabase.getInstance(context)
-                    val result = database.withTransaction {
-                        MyTargetsImporter.importFromUri(context, uri, scoreDao)
+                    val count = database.withTransaction {
+                        file.inputStream().use { inputStream ->
+                            CsvExportImportHelper.importCsvFromStream(inputStream, scoreDao)
+                        }
                     }
-                    Log.d("DEBUG_ZIP_IMPORT", "ZIP IMPORT SUCCESS! Count: ${result.count}")
+                    Log.d("DEBUG_CSV_IMPORT", "CSV IMPORT SUCCESS! Count: $count")
 
                     val sessions = scoreDao.getAllSessionsWithRoundsAndEndsSync()
-                    Log.d("DEBUG_ZIP_IMPORT", "Imported ${sessions.size} sessions from ZIP:")
+                    Log.d("DEBUG_CSV_IMPORT", "Imported ${sessions.size} sessions from CSV:")
                     for (s in sessions.take(10)) {
-                        Log.d("DEBUG_ZIP_IMPORT", " Session id=${s.session.id}, title='${s.session.title}', rounds=${s.roundsWithEnds.size}")
+                        Log.d("DEBUG_CSV_IMPORT", " Session id=${s.session.id}, title='${s.session.title}', rounds=${s.roundsWithEnds.size}")
                     }
                 } catch (e: Exception) {
-                    Log.e("DEBUG_ZIP_IMPORT", "ZIP IMPORT FAILED: ${e.message}", e)
+                    Log.e("DEBUG_CSV_IMPORT", "CSV IMPORT FAILED: ${e.message}", e)
                 }
             }
         }
@@ -258,6 +259,7 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         totalEnds: Int,
         gameCount: Int,
         bowType: String = "RC",
+        roundTitles: List<String> = emptyList(),
         onUpdated: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -280,7 +282,7 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                     onUpdated(firstRoundId)
                 }
             } else {
-                createTrainingSession(title, dateMillis, distance, targetType, arrowsPerEnd, totalEnds, gameCount, bowType, onUpdated)
+                createTrainingSession(title, dateMillis, distance, targetType, arrowsPerEnd, totalEnds, gameCount, bowType, roundTitles, onUpdated)
             }
         }
     }
@@ -294,6 +296,7 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         totalEnds: Int,
         gameCount: Int,
         bowType: String = "RC",
+        roundTitles: List<String> = emptyList(),
         onCreated: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -308,12 +311,12 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                 val roundId = scoreDao.insertRound(
                     Round(
                         sessionId = sessionId,
-                        gameNumber = gameNum,
                         distance = distance,
                         bowType = bowType,
                         targetType = targetType,
                         arrowsPerEnd = arrowsPerEnd,
-                        totalEnds = totalEnds
+                        totalEnds = totalEnds,
+                        gameNumber = gameNum
                     )
                 )
                 for (endNum in 1..totalEnds) {

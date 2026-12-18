@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,7 +65,7 @@ import java.util.Locale
 @Composable
 fun CreateRoundScreen(
     viewModel: ScoringViewModel,
-    onStartScoring: (sessionId: Long?, title: String, dateMillis: Long, distance: String, targetType: TargetType, arrows: Int, ends: Int, games: Int, bowType: String) -> Unit,
+    onStartScoring: (sessionId: Long?, title: String, dateMillis: Long, distance: String, targetType: TargetType, arrows: Int, ends: Int, games: Int, bowType: String, roundTitles: List<String>) -> Unit,
     onBackClick: () -> Unit
 ) {
     val editing = viewModel.editingSession
@@ -78,7 +79,7 @@ fun CreateRoundScreen(
     var dateMillis by remember { mutableStateOf(session?.dateMillis ?: System.currentTimeMillis()) }
 
     val initialDist = firstRound?.distance ?: prefs.getString("distanceOption", "70m") ?: "70m"
-    val isStandardDist = initialDist in setOf("70m", "60m", "50m", "30m", "18m", "Field")
+    val isStandardDist = initialDist in setOf("70m", "60m", "50m", "30m", "25m", "18m", "Field")
     var selectedDistanceOption by remember { mutableStateOf(if (isStandardDist) initialDist else "カスタム") }
     var customDistance by remember { mutableStateOf(if (isStandardDist) "" else initialDist) }
 
@@ -89,6 +90,16 @@ fun CreateRoundScreen(
     var arrowsPerEnd by remember { mutableIntStateOf(firstRound?.arrowsPerEnd ?: prefs.getInt("arrowsPerEnd", 6)) }
     var endsInput by remember { mutableStateOf((firstRound?.totalEnds ?: prefs.getString("endsInput", "6") ?: "6").toString()) }
     var gamesInput by remember { mutableStateOf((editing?.roundsWithEnds?.size ?: prefs.getString("gamesInput", "1") ?: "1").toString()) }
+
+    val gameCount = gamesInput.toIntOrNull()?.coerceAtLeast(1) ?: 1
+    val roundTitles = remember(gameCount) {
+        mutableStateListOf<String>().apply {
+            for (i in 1..gameCount) {
+                val existingTitle = editing?.roundsWithEnds?.getOrNull(i - 1)?.round?.let { "Round ${it.gameNumber}" }
+                add(existingTitle ?: "Round $i")
+            }
+        }
+    }
 
     val dateFormat = SimpleDateFormat("yyyy/MM/dd", Locale.JAPAN)
     val dateString = dateFormat.format(Date(dateMillis))
@@ -121,7 +132,7 @@ fun CreateRoundScreen(
                     Button(
                         onClick = {
                             val ends = endsInput.toIntOrNull() ?: 6
-                            val games = gamesInput.toIntOrNull() ?: 1
+                            val games = gameCount
 
                             if (editing == null) {
                                 prefs.edit()
@@ -145,7 +156,8 @@ fun CreateRoundScreen(
                                 arrowsPerEnd,
                                 ends,
                                 games,
-                                selectedBowType
+                                selectedBowType,
+                                roundTitles.toList()
                             )
                         },
                         modifier = Modifier
@@ -167,7 +179,7 @@ fun CreateRoundScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Section 1: Title & Date (Date on LEFT, Title on RIGHT)
+            // Section 1: Title & Date
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
@@ -215,7 +227,7 @@ fun CreateRoundScreen(
                 }
             }
 
-            // Section 1.5: Bow Type (RC / CP / BB) - Packed 1-line labels
+            // Section 1.5: Bow Type (RC / CP / BB)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
@@ -253,7 +265,7 @@ fun CreateRoundScreen(
                 }
             }
 
-            // Section 2: Distance (Compact + Custom)
+            // Section 2: Distance (Includes 25m)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
@@ -262,7 +274,7 @@ fun CreateRoundScreen(
                 Column(modifier = Modifier.padding(8.dp)) {
                     Text("距離", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(2.dp))
-                    listOf("70m", "60m", "50m", "30m", "18m", "Field", "カスタム")
+                    listOf("70m", "60m", "50m", "30m", "25m", "18m", "Field", "カスタム")
                         .chunked(4)
                         .forEach { distances ->
                             Row(
@@ -286,7 +298,7 @@ fun CreateRoundScreen(
                             onValueChange = { customDistance = it },
                             modifier = Modifier.fillMaxWidth(),
                             textStyle = TextStyle(fontSize = 14.sp),
-                            placeholder = { Text("例: 25m, 12m", fontSize = 12.sp) },
+                            placeholder = { Text("例: 12m", fontSize = 12.sp) },
                             singleLine = true
                         )
                     }
@@ -346,11 +358,10 @@ fun CreateRoundScreen(
                 shape = RoundedCornerShape(8.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("スコアカード構成", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(4.dp))
 
-                    // Arrows per end (本数/End placed on RIGHT side of label)
+                    // Arrows per end
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -367,9 +378,7 @@ fun CreateRoundScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Ends & Rounds inputs (Compact Height & Padding)
+                    // Ends & Rounds inputs
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -390,6 +399,24 @@ fun CreateRoundScreen(
                             textStyle = TextStyle(fontSize = 14.sp),
                             label = { Text("ラウンド数", fontSize = 10.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true
+                        )
+                    }
+
+                    // Dynamic Per-Round Titles Input Textboxes
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("ラウンド毎のタイトル設定", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    for (i in 0 until gameCount) {
+                        OutlinedTextField(
+                            value = roundTitles.getOrElse(i) { "Round ${i + 1}" },
+                            onValueChange = { newVal ->
+                                if (i in roundTitles.indices) {
+                                    roundTitles[i] = newVal
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = TextStyle(fontSize = 13.sp),
+                            label = { Text("ラウンド ${i + 1} タイトル", fontSize = 10.sp) },
                             singleLine = true
                         )
                     }

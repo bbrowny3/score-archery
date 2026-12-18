@@ -52,7 +52,7 @@ fun ArcheryAppNavigation(
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        scoringViewModel.debugImportZipOnEmulator(context)
+        scoringViewModel.debugImportCsvOnEmulator(context)
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
@@ -92,7 +92,7 @@ fun ArcheryAppNavigation(
             composable("create_round") {
                 CreateRoundScreen(
                     viewModel = scoringViewModel,
-                    onStartScoring = { sessionId, title, dateMillis, distance, targetType, arrows, ends, games, bowType ->
+                    onStartScoring = { sessionId, title, dateMillis, distance, targetType, arrows, ends, games, bowType, roundTitles ->
                         if (sessionId != null) {
                             scoringViewModel.updateTrainingSession(
                                 sessionId = sessionId,
@@ -104,6 +104,7 @@ fun ArcheryAppNavigation(
                                 totalEnds = ends,
                                 gameCount = games,
                                 bowType = bowType,
+                                roundTitles = roundTitles,
                                 onUpdated = { firstRoundId ->
                                     scoringViewModel.editingSession = null
                                     navController.navigate("scoreboard/$firstRoundId") {
@@ -121,6 +122,7 @@ fun ArcheryAppNavigation(
                                 totalEnds = ends,
                                 gameCount = games,
                                 bowType = bowType,
+                                roundTitles = roundTitles,
                                 onCreated = { firstRoundId ->
                                     navController.navigate("scoreboard/$firstRoundId") {
                                         popUpTo("history")
