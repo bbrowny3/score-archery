@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,35 +61,51 @@ object MyTargetsImporter {
 
     suspend fun importFromUri(context: Context, uri: Uri, scoreDao: ScoreDao): ImportResult = withContext(Dispatchers.IO) {
         val tempDir = File(context.cacheDir, "my_targets_temp_${System.currentTimeMillis()}")
-        tempDir.mkdirs()
+        if (!tempDir.mkdirs() && !tempDir.isDirectory) {
+            throw IOException("一時ファイル用のフォルダーを作成できません")
+        }
 
         try {
             val isZip = isZipFile(context, uri)
             var sqliteDbFile: File? = null
 
             if (isZip) {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    ZipInputStream(inputStream).use { zipStream ->
-                        var entry = zipStream.nextEntry
-                        while (entry != null) {
-                            val name = entry.name
-                            if (!entry.isDirectory) {
-                                val outFile = File(tempDir, name)
-                                outFile.parentFile?.mkdirs()
+                val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IOException("選択したZIPファイルを開けません")
+                val sanitizedBytes = sanitizeZipBytes(rawBytes)
+                val zipFileTemp = File(tempDir, "backup.zip")
+                FileOutputStream(zipFileTemp).use { it.write(sanitizedBytes) }
+
+                ZipInputStream(zipFileTemp.inputStream()).use { zipStream ->
+                    var selectedPriority = 0
+                    var entry = zipStream.nextEntry
+                    while (entry != null) {
+                        val name = entry.name
+                        if (!entry.isDirectory) {
+                            val cleanName = name.removePrefix("/").removePrefix("\\").removePrefix("_")
+                            val isDatabase = cleanName.endsWith(".db", ignoreCase = true)
+                            val priority = when {
+                                cleanName.equals("data.db", ignoreCase = true) -> 2
+                                isDatabase -> 1
+                                else -> 0
+                            }
+                            if (priority >= selectedPriority) {
+                                val outFile = File(tempDir, "data.db")
                                 FileOutputStream(outFile).use { out ->
                                     zipStream.copyTo(out)
                                 }
-                                if (name == "data.db" || name.endsWith(".db")) {
-                                    sqliteDbFile = outFile
-                                }
+                                sqliteDbFile = outFile
+                                selectedPriority = priority
                             }
-                            entry = zipStream.nextEntry
                         }
+                        entry = zipStream.nextEntry
                     }
                 }
             } else {
                 val outFile = File(tempDir, "data.db")
-                context.contentResolver.openInputStream(uri)?.use { input ->
+                val inputStream = context.contentResolver.openInputStream(uri)
+                    ?: throw IOException("選択したファイルを開けません")
+                inputStream.use { input ->
                     FileOutputStream(outFile).use { output ->
                         input.copyTo(output)
                     }
@@ -99,26 +117,80 @@ object MyTargetsImporter {
             if (targetFile != null && targetFile.exists()) {
                 importFromSqliteDb(targetFile, scoreDao, context)
             } else {
-                ImportResult(0)
+                throw IOException("ZIP内にMyTargetsのdata.dbが見つかりません")
             }
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
-    private fun isZipFile(context: Context, uri: Uri): Boolean {
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            val header = ByteArray(4)
-            val read = stream.read(header)
-            if (read == 4) {
-                val signature = (header[0].toInt() and 0xFF) or
-                        ((header[1].toInt() and 0xFF) shl 8) or
-                        ((header[2].toInt() and 0xFF) shl 16) or
-                        ((header[3].toInt() and 0xFF) shl 24)
-                return signature == 0x04034b50
+    internal fun sanitizeZipBytes(inputBytes: ByteArray): ByteArray {
+        val target1 = "/data.db".toByteArray(Charsets.UTF_8)
+        val replacement1 = "_data.db".toByteArray(Charsets.UTF_8)
+        val target2 = "\\data.db".toByteArray(Charsets.UTF_8)
+
+        var bytes = replaceBytes(inputBytes, target1, replacement1)
+        bytes = replaceBytes(bytes, target2, replacement1)
+        return bytes
+    }
+
+    private fun replaceBytes(inputBytes: ByteArray, target: ByteArray, replacement: ByteArray): ByteArray {
+        val output = mutableListOf<Byte>()
+        var i = 0
+        while (i < inputBytes.size) {
+            var matched = true
+            if (i <= inputBytes.size - target.size) {
+                for (j in target.indices) {
+                    if (inputBytes[i + j] != target[j]) {
+                        matched = false
+                        break
+                    }
+                }
+            } else {
+                matched = false
+            }
+
+            if (matched) {
+                for (b in replacement) {
+                    output.add(b)
+                }
+                i += target.size
+            } else {
+                output.add(inputBytes[i])
+                i++
             }
         }
-        return false
+        return output.toByteArray()
+    }
+
+    private fun isZipFile(context: Context, uri: Uri): Boolean {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("選択したファイルを開けません")
+        return inputStream.use(::hasZipSignature)
+    }
+
+    internal fun hasZipSignature(input: InputStream): Boolean {
+        val header = ByteArray(4)
+        var offset = 0
+        while (offset < header.size) {
+            val read = input.read(header, offset, header.size - offset)
+            if (read < 0) return false
+            if (read == 0) {
+                val nextByte = input.read()
+                if (nextByte < 0) return false
+                header[offset++] = nextByte.toByte()
+            } else {
+                offset += read
+            }
+        }
+
+        return header[0] == 0x50.toByte() &&
+                header[1] == 0x4B.toByte() &&
+                (
+                        (header[2] == 0x03.toByte() && header[3] == 0x04.toByte()) ||
+                                (header[2] == 0x05.toByte() && header[3] == 0x06.toByte()) ||
+                                (header[2] == 0x07.toByte() && header[3] == 0x08.toByte())
+                        )
     }
 
     private suspend fun importFromSqliteDb(dbFile: File, scoreDao: ScoreDao, context: Context): ImportResult {
@@ -157,7 +229,7 @@ object MyTargetsImporter {
                     r.shotsPerEnd AS arrows_per_end,
                     r.maxEndCount AS total_ends,
                     (SELECT COUNT(*) FROM [End] e2 WHERE e2.roundId = r.id) AS actual_end_count,
-                    (SELECT MAX(cnt) FROM (SELECT COUNT(*) AS cnt FROM Shot s2 JOIN [End] e3 ON s2.endId = e3.id WHERE e3.roundId = r.id GROUP BY e3.id)) AS max_shots_per_end,
+                    (SELECT MAX(cnt) FROM (SELECT COUNT(*) AS cnt FROM Shot s2 JOIN [End] e3 ON s2.endId = e3.id WHERE e3.roundId = r.id GROUP BY s2.endId)) AS max_shots_per_end,
                     r.targetId AS target_id,
                     e.id AS end_id,
                     e.[index] AS end_index,
@@ -276,9 +348,9 @@ object MyTargetsImporter {
                         )
                     )
 
-                    // Pre-populate all End entities 1..totalEnds for complete scorecard structure
                     for (eNum in 1..totalEnds) {
-                        scoreDao.insertEnd(End(roundId = rId, endNumber = eNum))
+                        val eId = scoreDao.insertEnd(End(roundId = rId, endNumber = eNum))
+                        endMap["${rId}_$eNum"] = eId
                     }
 
                     rId
@@ -287,16 +359,10 @@ object MyTargetsImporter {
                 val rawEndId = row["end_id"] as Long
                 val endMapForRound = roundEndCounters.getOrPut(roundId) { mutableMapOf() }
                 val endNumber = endMapForRound.getOrPut(rawEndId) { endMapForRound.size + 1 }
-                val endKey = "${roundId}_$endNumber"
 
-                val endId = endMap.getOrPut(endKey) {
-                    scoreDao.insertEnd(
-                        End(
-                            roundId = roundId,
-                            endNumber = endNumber
-                        )
-                    )
-                }
+                val endId = endMap["${roundId}_$endNumber"] ?: scoreDao.insertEnd(
+                    End(roundId = roundId, endNumber = endNumber)
+                ).also { endMap["${roundId}_$endNumber"] = it }
 
                 val shotIndex = row["shot_index"] as Int
                 val shotNumber = shotIndex + 1

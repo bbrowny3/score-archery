@@ -52,7 +52,7 @@ fun ArcheryAppNavigation(
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        scoringViewModel.debugImportCsvOnEmulator(context)
+        scoringViewModel.debugImportZipOnEmulator(context)
     }
 
     androidx.compose.runtime.CompositionLocalProvider(

@@ -103,15 +103,15 @@ class ScoreAnalysisTargetTest {
             targetType = TargetType.WA_3_SPOT,
             arrowsPerEnd = 3,
             shots = listOf(
-                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 6, xRatio = -0.27f, yRatio = 0f),
-                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 6, xRatio = 0.27f, yRatio = 0f)
+                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 5, xRatio = -0.27f, yRatio = 0f),
+                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 5, xRatio = 0.27f, yRatio = 0f)
             )
         )
 
         val (_, totals) = computeVirtualRounds(listOf(round), isGroupingCorrectionOn = true)
 
-        assertEquals(10, totals.first)
-        assertEquals(10, totals.second)
+        assertEquals(12, totals.first)
+        assertEquals(12, totals.second)
     }
 
     @Test
@@ -120,15 +120,15 @@ class ScoreAnalysisTargetTest {
             targetType = TargetType.WA_6_RING,
             arrowsPerEnd = 6,
             shots = listOf(
-                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 6, xRatio = -0.9f, yRatio = 0f),
-                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 6, xRatio = 0.9f, yRatio = 0f)
+                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 5, xRatio = -0.9f, yRatio = 0f),
+                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 5, xRatio = 0.9f, yRatio = 0f)
             )
         )
 
         val (_, totals) = computeVirtualRounds(listOf(round), isGroupingCorrectionOn = true)
 
-        assertEquals(10, totals.first)
-        assertEquals(10, totals.second)
+        assertEquals(12, totals.first)
+        assertEquals(12, totals.second)
     }
 
     private fun roundWithShots(

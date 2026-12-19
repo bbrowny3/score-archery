@@ -3,6 +3,7 @@ package com.example.score.ui.scoring
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -82,17 +83,22 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         _statusMessage.value = null
     }
 
-    fun debugTestZipImport(context: Context) {
+    fun debugImportZipOnEmulator(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
-            val file = File(context.getExternalFilesDir(null), "MyTargets_backup_2026_12_15_22_03_37.zip")
-            Log.d("DEBUG_TEST", "External file exists: ${file.exists()}, size: ${file.length()}")
+            val file = File(context.getExternalFilesDir(null), "MyTargets_backup.zip")
+            Log.d("DEBUG_ZIP_IMPORT", "ZIP file: ${file.absolutePath}, exists: ${file.exists()}, size: ${file.length()}")
             if (file.exists()) {
-                val uri = Uri.fromFile(file)
                 try {
-                    val result = MyTargetsImporter.importFromUri(context, uri, scoreDao)
-                    Log.d("DEBUG_TEST", "IMPORT SUCCESS! Count: ${result.count}")
+                    scoreDao.deleteAllSessions()
+                    val uri = Uri.fromFile(file)
+                    val database = AppDatabase.getInstance(context)
+                    val result = database.withTransaction {
+                        MyTargetsImporter.importFromUri(context, uri, scoreDao)
+                    }
+                    Log.d("DEBUG_ZIP_IMPORT", "ZIP IMPORT SUCCESS! Count: ${result.count}")
                 } catch (e: Exception) {
-                    Log.e("DEBUG_TEST", "IMPORT FAILED EXCEPTION: ${e.javaClass.name}: ${e.message}", e)
+                    Log.e("DEBUG_ZIP_IMPORT", "ZIP IMPORT FAILED: ${e.message}", e)
+                    e.printStackTrace()
                 }
             }
         }
@@ -112,15 +118,6 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
                     Log.d("DEBUG_CSV_IMPORT", "CSV IMPORT SUCCESS! Count: $count")
-
-                    val sessions = scoreDao.getAllSessionsWithRoundsAndEndsSync()
-                    Log.d("DEBUG_CSV_IMPORT", "Imported ${sessions.size} sessions from CSV:")
-                    for (s in sessions.take(15)) {
-                        Log.d("DEBUG_CSV_IMPORT", " Session id=${s.session.id}, title='${s.session.title}', rounds=${s.roundsWithEnds.size}")
-                        for (r in s.roundsWithEnds) {
-                            Log.d("DEBUG_CSV_IMPORT", "   Round gameNum=${r.round.gameNumber}, totalEnds=${r.round.totalEnds}, arrowsPerEnd=${r.round.arrowsPerEnd}, actualEnds=${r.endsWithShots.size}")
-                        }
-                    }
                 } catch (e: Exception) {
                     Log.e("DEBUG_CSV_IMPORT", "CSV IMPORT FAILED: ${e.message}", e)
                 }
@@ -152,17 +149,34 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun isCsvUri(context: Context, uri: Uri): Boolean {
-        if (uri.toString().endsWith(".csv", ignoreCase = true)) return true
+        val uriStr = uri.toString().lowercase()
+        if (uriStr.endsWith(".zip") || uriStr.endsWith(".db") || uriStr.endsWith(".sqlite")) return false
+        if (uriStr.endsWith(".csv")) return true
+
         try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val buffer = ByteArray(256)
-                val read = stream.read(buffer)
-                if (read > 0) {
-                    val text = String(buffer, 0, read, Charsets.UTF_8)
-                    return text.contains("session_id") || text.contains("date_millis") || text.contains("date_str")
+            val cursor = context.contentResolver.query(uri, null, null, null, null)
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val nameIdx = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0) {
+                        val displayName = it.getString(nameIdx)?.lowercase() ?: ""
+                        if (displayName.endsWith(".csv")) return true
+                        if (displayName.endsWith(".zip") || displayName.endsWith(".db") || displayName.endsWith(".sqlite")) return false
+                    }
                 }
             }
         } catch (_: Exception) {}
+
+        val mimeType = try {
+            context.contentResolver.getType(uri)?.lowercase()
+        } catch (_: Exception) {
+            null
+        }
+        if (mimeType != null) {
+            if (mimeType.contains("csv") || mimeType.contains("text/plain")) return true
+            if (mimeType.contains("zip") || mimeType.contains("sqlite") || mimeType.contains("octet-stream")) return false
+        }
+
         return false
     }
 
