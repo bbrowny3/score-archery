@@ -107,8 +107,10 @@ fun ArcheryAppNavigation(
                                 roundTitles = roundTitles,
                                 onUpdated = { firstRoundId ->
                                     scoringViewModel.editingSession = null
-                                    navController.navigate("scoreboard/$firstRoundId") {
-                                        popUpTo("history")
+                                    scoringViewModel.loadRound(firstRoundId) {
+                                        navController.navigate("scoring") {
+                                            popUpTo("history")
+                                        }
                                     }
                                 }
                             )
@@ -124,8 +126,10 @@ fun ArcheryAppNavigation(
                                 bowType = bowType,
                                 roundTitles = roundTitles,
                                 onCreated = { firstRoundId ->
-                                    navController.navigate("scoreboard/$firstRoundId") {
-                                        popUpTo("history")
+                                    scoringViewModel.loadRound(firstRoundId) {
+                                        navController.navigate("scoring") {
+                                            popUpTo("history")
+                                        }
                                     }
                                 }
                             )

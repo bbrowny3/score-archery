@@ -4,149 +4,119 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.util.Log
-import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.FileWriter
-import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.zip.Inflater
-import java.util.zip.InflaterInputStream
+import java.util.zip.ZipInputStream
 
 data class ImportResult(
     val count: Int,
-    val csvContent: String?
+    val csvContent: String? = null
 )
 
 object MyTargetsImporter {
 
     private const val TAG = "MyTargetsImporter"
 
+    fun parseDateStringToMillis(dateStr: String?): Long {
+        if (dateStr.isNullOrBlank()) return System.currentTimeMillis()
+        val raw = dateStr.trim()
+
+        raw.toLongOrNull()?.let {
+            return if (it < 10000000000L) it * 1000L else it
+        }
+        raw.toDoubleOrNull()?.toLong()?.let {
+            return if (it < 10000000000L) it * 1000L else it
+        }
+
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd HH:mm",
+            "yyyy-MM-dd",
+            "yyyy/MM/dd HH:mm:ss",
+            "yyyy/MM/dd HH:mm",
+            "yyyy/MM/dd",
+            "yyyy.MM.dd HH:mm:ss",
+            "yyyy.MM.dd"
+        )
+
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.JAPAN)
+                val d = sdf.parse(raw)
+                if (d != null) return d.time
+            } catch (_: Exception) {}
+        }
+
+        return System.currentTimeMillis()
+    }
+
     suspend fun importFromUri(context: Context, uri: Uri, scoreDao: ScoreDao): ImportResult = withContext(Dispatchers.IO) {
-        val database = AppDatabase.getInstance(context)
-        val isZip = isZipStream(context, uri)
+        val tempDir = File(context.cacheDir, "my_targets_temp_${System.currentTimeMillis()}")
+        tempDir.mkdirs()
 
-        Log.d(TAG, "importFromUri: isZip=$isZip, uri=$uri")
-
-        if (isZip) {
-            try {
-                return@withContext importFromZipUri(context, uri, scoreDao, database)
-            } catch (e: Exception) {
-                Log.e(TAG, "Zip import failed, trying CSV fallback", e)
-                val count = database.withTransaction {
-                    context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                        CsvExportImportHelper.importCsvFromStream(inputStream, scoreDao)
-                    } ?: throw e
-                }
-                return@withContext ImportResult(count, null)
-            }
-        } else {
-            try {
-                val count = database.withTransaction {
-                    context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                        CsvExportImportHelper.importCsvFromStream(inputStream, scoreDao)
-                    } ?: 0
-                }
-                return@withContext ImportResult(count, null)
-            } catch (e: Exception) {
-                Log.e(TAG, "CSV import failed, trying Zip fallback", e)
-                return@withContext importFromZipUri(context, uri, scoreDao, database)
-            }
-        }
-    }
-
-    private fun isZipStream(context: Context, uri: Uri): Boolean {
         try {
-            context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                val header = ByteArray(4)
-                val read = inputStream.read(header)
-                if (read >= 2 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte()) {
-                    return true
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error checking magic bytes for zip", e)
-        }
-        val fileName = getFileName(context, uri).lowercase()
-        return fileName.endsWith(".zip") || fileName.endsWith(".db") || fileName.endsWith(".sqlite")
-    }
+            val isZip = isZipFile(context, uri)
+            var sqliteDbFile: File? = null
 
-    private suspend fun importFromZipUri(context: Context, uri: Uri, scoreDao: ScoreDao, database: AppDatabase): ImportResult {
-        val cacheDbFile = File(context.cacheDir, "temp_mytargets_${System.currentTimeMillis()}.db")
-        try {
-            var extracted = false
-            context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                val fileName = getFileName(context, uri).lowercase()
-                if (fileName.endsWith(".db") || fileName.endsWith(".sqlite")) {
-                    FileOutputStream(cacheDbFile).use { fos ->
-                        inputStream.copyTo(fos)
-                    }
-                    extracted = true
-                } else {
-                    extracted = extractDataDbFromZipStream(inputStream, cacheDbFile)
-                }
-            }
-
-            if (!extracted || !cacheDbFile.exists() || cacheDbFile.length() == 0L) {
-                throw IllegalArgumentException("ZIPファイル内に 'data.db' が見つからないか、解凍に失敗しました。")
-            }
-
-            Log.d(TAG, "Successfully extracted data.db, size: ${cacheDbFile.length()} bytes")
-
-            return database.withTransaction {
-                importFromSqliteDb(cacheDbFile, scoreDao, context)
-            }
-        } finally {
-            if (cacheDbFile.exists()) {
-                cacheDbFile.delete()
-            }
-        }
-    }
-
-    private fun extractDataDbFromZipStream(inputStream: InputStream, outputFile: File): Boolean {
-        val data = inputStream.readBytes()
-        var i = 0
-        while (i <= data.size - 30) {
-            if (data[i] == 0x50.toByte() && data[i + 1] == 0x4B.toByte() &&
-                data[i + 2] == 0x03.toByte() && data[i + 3] == 0x04.toByte()) {
-
-                val compMethod = (data[i + 8].toInt() and 0xFF) or ((data[i + 9].toInt() and 0xFF) shl 8)
-                val nameLen = (data[i + 26].toInt() and 0xFF) or ((data[i + 27].toInt() and 0xFF) shl 8)
-                val extraLen = (data[i + 28].toInt() and 0xFF) or ((data[i + 29].toInt() and 0xFF) shl 8)
-
-                val nameStart = i + 30
-                if (nameStart + nameLen <= data.size) {
-                    val nameBytes = data.copyOfRange(nameStart, nameStart + nameLen)
-                    val name = String(nameBytes, Charsets.UTF_8).lowercase()
-
-                    if (name.endsWith("data.db") || name.contains("data.db")) {
-                        val dataStart = nameStart + nameLen + extraLen
-                        if (compMethod == 8) { // DEFLATED
-                            val bis = ByteArrayInputStream(data, dataStart, data.size - dataStart)
-                            val iis = InflaterInputStream(bis, Inflater(true))
-                            FileOutputStream(outputFile).use { fos ->
-                                iis.copyTo(fos)
+            if (isZip) {
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    ZipInputStream(inputStream).use { zipStream ->
+                        var entry = zipStream.nextEntry
+                        while (entry != null) {
+                            val name = entry.name
+                            if (!entry.isDirectory) {
+                                val outFile = File(tempDir, name)
+                                outFile.parentFile?.mkdirs()
+                                FileOutputStream(outFile).use { out ->
+                                    zipStream.copyTo(out)
+                                }
+                                if (name == "data.db" || name.endsWith(".db")) {
+                                    sqliteDbFile = outFile
+                                }
                             }
-                            return true
-                        } else if (compMethod == 0) { // STORED
-                            val compSize = (data[i + 18].toInt() and 0xFF) or
-                                    ((data[i + 19].toInt() and 0xFF) shl 8) or
-                                    ((data[i + 20].toInt() and 0xFF) shl 16) or
-                                    ((data[i + 21].toInt() and 0xFF) shl 24)
-                            FileOutputStream(outputFile).use { fos ->
-                                fos.write(data, dataStart, compSize)
-                            }
-                            return true
+                            entry = zipStream.nextEntry
                         }
                     }
                 }
+            } else {
+                val outFile = File(tempDir, "data.db")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                sqliteDbFile = outFile
             }
-            i++
+
+            val targetFile = sqliteDbFile
+            if (targetFile != null && targetFile.exists()) {
+                importFromSqliteDb(targetFile, scoreDao, context)
+            } else {
+                ImportResult(0)
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    private fun isZipFile(context: Context, uri: Uri): Boolean {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            val header = ByteArray(4)
+            val read = stream.read(header)
+            if (read == 4) {
+                val signature = (header[0].toInt() and 0xFF) or
+                        ((header[1].toInt() and 0xFF) shl 8) or
+                        ((header[2].toInt() and 0xFF) shl 16) or
+                        ((header[3].toInt() and 0xFF) shl 24)
+                return signature == 0x04034b50
+            }
         }
         return false
     }
@@ -174,7 +144,7 @@ object MyTargetsImporter {
                 }
             }
 
-            // 2. Query all shots joined with end, round, training + actual end count
+            // 2. Query all shots joined with end, round, training + actual end count & max shots per end
             val query = """
                 SELECT 
                     t.id AS session_id,
@@ -187,6 +157,7 @@ object MyTargetsImporter {
                     r.shotsPerEnd AS arrows_per_end,
                     r.maxEndCount AS total_ends,
                     (SELECT COUNT(*) FROM [End] e2 WHERE e2.roundId = r.id) AS actual_end_count,
+                    (SELECT MAX(cnt) FROM (SELECT COUNT(*) AS cnt FROM Shot s2 JOIN [End] e3 ON s2.endId = e3.id WHERE e3.roundId = r.id GROUP BY e3.id)) AS max_shots_per_end,
                     r.targetId AS target_id,
                     e.id AS end_id,
                     e.[index] AS end_index,
@@ -218,14 +189,15 @@ object MyTargetsImporter {
                             "arrows_per_end" to it.getInt(7),
                             "total_ends" to it.getInt(8),
                             "actual_end_count" to it.getInt(9),
-                            "target_id" to it.getInt(10),
-                            "end_id" to it.getLong(11),
-                            "end_index" to it.getInt(12),
-                            "shot_id" to it.getLong(13),
-                            "shot_index" to it.getInt(14),
-                            "scoring_ring" to it.getInt(15),
-                            "x_val" to it.getFloat(16),
-                            "y_val" to it.getFloat(17)
+                            "max_shots_per_end" to (if (it.isNull(10)) 0 else it.getInt(10)),
+                            "target_id" to it.getInt(11),
+                            "end_id" to it.getLong(12),
+                            "end_index" to it.getInt(13),
+                            "shot_id" to it.getLong(14),
+                            "shot_index" to it.getInt(15),
+                            "scoring_ring" to it.getInt(16),
+                            "x_val" to it.getFloat(17),
+                            "y_val" to it.getFloat(18)
                         )
                     )
                 }
@@ -237,10 +209,8 @@ object MyTargetsImporter {
             val roundMap = mutableMapOf<String, Long>()
             val endMap = mutableMapOf<String, Long>()
             val roundEndCounters = mutableMapOf<Long, MutableMap<Long, Int>>()
-            val roundShotCounters = mutableMapOf<Long, Int>()
 
             var importedCount = 0
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.JAPAN)
 
             val csvOutputLines = mutableListOf<String>()
             csvOutputLines.add(
@@ -254,12 +224,8 @@ object MyTargetsImporter {
             for (row in rows) {
                 val rawSessionId = row["session_id"] as Long
                 val rawTitle = (row["session_title"] as? String)?.trim().let { if (it.isNullOrBlank()) "練習記録" else it }
-                val dateRaw = (row["date_str_raw"] as? String)?.trim() ?: "2026-09-05"
-                val dateMillis = try {
-                    dateFormat.parse(dateRaw)?.time ?: 1788566400000L
-                } catch (e: Exception) {
-                    1788566400000L
-                }
+                val dateRaw = (row["date_str_raw"] as? String)?.trim()
+                val dateMillis = parseDateStringToMillis(dateRaw)
                 val dateStrFormatted = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.JAPAN).format(Date(dateMillis))
 
                 val sessionId = sessionMap.getOrPut(rawSessionId) {
@@ -294,10 +260,11 @@ object MyTargetsImporter {
                     val actualEndCount = (row["actual_end_count"] as? Int) ?: 0
                     val totalEnds = if (rawTotalEnds > 0) rawTotalEnds else if (actualEndCount > 0) actualEndCount else 6
 
-                    val rawShotsPerEnd = (row["arrows_per_end"] as? Int) ?: 6
-                    val arrowsPerEnd = if (rawShotsPerEnd > 0) rawShotsPerEnd else 6
+                    val rawShotsPerEnd = (row["arrows_per_end"] as? Int) ?: 0
+                    val maxShotsPerEnd = (row["max_shots_per_end"] as? Int) ?: 0
+                    val arrowsPerEnd = if (rawShotsPerEnd > 0) rawShotsPerEnd else if (maxShotsPerEnd > 0) maxShotsPerEnd else 6
 
-                    scoreDao.insertRound(
+                    val rId = scoreDao.insertRound(
                         Round(
                             sessionId = sessionId,
                             gameNumber = gameNumber,
@@ -308,6 +275,13 @@ object MyTargetsImporter {
                             totalEnds = totalEnds
                         )
                     )
+
+                    // Pre-populate all End entities 1..totalEnds for complete scorecard structure
+                    for (eNum in 1..totalEnds) {
+                        scoreDao.insertEnd(End(roundId = rId, endNumber = eNum))
+                    }
+
+                    rId
                 }
 
                 val rawEndId = row["end_id"] as Long
@@ -324,38 +298,30 @@ object MyTargetsImporter {
                     )
                 }
 
-                val shotCountForEnd = roundShotCounters.getOrPut(endId) { 0 } + 1
-                roundShotCounters[endId] = shotCountForEnd
-                val shotNumber = shotCountForEnd
-
+                val shotIndex = row["shot_index"] as Int
+                val shotNumber = shotIndex + 1
                 val scoringRing = row["scoring_ring"] as Int
+
+                val xVal = row["x_val"] as Float
+                val yVal = row["y_val"] as Float
+
+                val distanceRaw = row["distance_raw"] as? String ?: "70m"
+                val distance = cleanDistance(distanceRaw)
+                val bowId = row["bow_id"] as Long
+                val bowType = bowTypes[bowId] ?: "CP"
                 val targetId = row["target_id"] as Int
-                val targetTypeEnum = when (targetId) {
+                val targetType = when (targetId) {
                     1 -> TargetType.WA_10_RING
                     5 -> TargetType.WA_3_SPOT
                     6 -> TargetType.WA_6_RING
                     13 -> TargetType.WA_FIELD
                     else -> TargetType.WA_10_RING
                 }
-                val targetTypeStr = targetTypeEnum.name
+                val rawShotsPerEnd = (row["arrows_per_end"] as? Int) ?: 0
+                val maxShotsPerEnd = (row["max_shots_per_end"] as? Int) ?: 0
+                val arrowsPerEnd = if (rawShotsPerEnd > 0) rawShotsPerEnd else if (maxShotsPerEnd > 0) maxShotsPerEnd else 6
 
-                val rawTotalEnds = (row["total_ends"] as? Int) ?: 0
-                val actualEndCount = (row["actual_end_count"] as? Int) ?: 0
-                val totalEnds = if (rawTotalEnds > 0) rawTotalEnds else if (actualEndCount > 0) actualEndCount else 6
-
-                val rawShotsPerEnd = (row["arrows_per_end"] as? Int) ?: 6
-                val arrowsPerEnd = if (rawShotsPerEnd > 0) rawShotsPerEnd else 6
-
-                val xVal = row["x_val"] as Float
-                val yVal = row["y_val"] as Float
-
-                val (xRatio, yRatio) = convertMyTargetsXyToAppCanvas(
-                    xSpot = xVal,
-                    ySpot = yVal,
-                    shotIndex = shotNumber - 1,
-                    targetType = targetTypeEnum,
-                    arrowsPerEnd = arrowsPerEnd
-                )
+                val (xRatio, yRatio) = convertMyTargetsXyToAppCanvas(xVal, yVal, shotIndex, targetType, arrowsPerEnd)
 
                 scoreDao.insertShot(
                     Shot(
@@ -366,36 +332,36 @@ object MyTargetsImporter {
                         yRatio = yRatio
                     )
                 )
-
-                val rawShotId = row["shot_id"] as Long
-                csvOutputLines.add(
-                    listOf(
-                        sessionId, dateMillis, escapeCsv(dateStrFormatted), escapeCsv(rawTitle),
-                        roundId, gameNumber, escapeCsv(row["distance_raw"] as? String ?: "70m"), escapeCsv(bowTypes[row["bow_id"] as Long] ?: "CP"), targetTypeStr,
-                        arrowsPerEnd, totalEnds, endId, endNumber, rawShotId, shotNumber, scoringRing,
-                        if (xRatio != null) "%.4f".format(Locale.US, xRatio) else "",
-                        if (yRatio != null) "%.4f".format(Locale.US, yRatio) else ""
-                    ).joinToString(",")
-                )
-
                 importedCount++
-            }
 
-            try {
-                val extDir = context.getExternalFilesDir(null)
-                if (extDir != null) {
-                    val outCsv = File(extDir, "MyTargets_converted_for_Score.csv")
-                    FileWriter(outCsv, false).use { fw ->
-                        csvOutputLines.forEach { fw.write(it + "\n") }
-                    }
-                    Log.d(TAG, "Successfully wrote debug CSV to: ${outCsv.absolutePath}")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to write debug CSV to extDir", e)
+                val rawTotalEnds = (row["total_ends"] as? Int) ?: 0
+                val actualEndCount = (row["actual_end_count"] as? Int) ?: 0
+                val totalEnds = if (rawTotalEnds > 0) rawTotalEnds else if (actualEndCount > 0) actualEndCount else 6
+
+                val csvLine = listOf(
+                    sessionId,
+                    dateMillis,
+                    escapeCsv(dateStrFormatted),
+                    escapeCsv(rawTitle),
+                    roundId,
+                    gameNumber,
+                    escapeCsv(distance),
+                    escapeCsv(bowType),
+                    targetType.name,
+                    arrowsPerEnd,
+                    totalEnds,
+                    endId,
+                    endNumber,
+                    shotIndex,
+                    shotNumber,
+                    scoringRing,
+                    xRatio?.toString() ?: "",
+                    yRatio?.toString() ?: ""
+                ).joinToString(",")
+                csvOutputLines.add(csvLine)
             }
 
             val csvContent = csvOutputLines.joinToString("\n")
-            Log.d(TAG, "Successfully imported $importedCount shots from sqlite db")
             return ImportResult(importedCount, csvContent)
         } finally {
             db.close()
@@ -453,23 +419,12 @@ object MyTargetsImporter {
         }
         val lower = rawDist.lowercase()
         if (lower.contains("field")) return "Field"
-        val clean = rawDist.replace(" ", "").replace(".0m", "m").replace(".0", "")
-        val distWithM = if (!clean.endsWith("m") && clean.all { it.isDigit() }) "${clean}m" else clean
-        val standard = setOf("70m", "60m", "50m", "30m", "18m", "Field", "Custom")
-        return if (distWithM in standard) distWithM else "Custom"
-    }
-
-    private fun getFileName(context: Context, uri: Uri): String {
-        var result = ""
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-            if (cursor.moveToFirst() && nameIndex >= 0) {
-                result = cursor.getString(nameIndex) ?: ""
-            }
+        val regex = Regex("(\\d+)\\s*m?")
+        val match = regex.find(rawDist)
+        return if (match != null) {
+            "${match.groupValues[1]}m"
+        } else {
+            rawDist
         }
-        if (result.isBlank()) {
-            result = uri.lastPathSegment ?: "backup.csv"
-        }
-        return result
     }
 }

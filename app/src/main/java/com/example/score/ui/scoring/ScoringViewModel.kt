@@ -100,8 +100,8 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
 
     fun debugImportCsvOnEmulator(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
-            val file = File(context.getExternalFilesDir(null), "archery_score_export_20261218_083222Test.csv")
-            Log.d("DEBUG_CSV_IMPORT", "CSV exists: ${file.exists()}, size: ${file.length()}")
+            val file = File(context.getExternalFilesDir(null), "MyTargets_converted_for_Score.csv")
+            Log.d("DEBUG_CSV_IMPORT", "CSV file: ${file.absolutePath}, exists: ${file.exists()}, size: ${file.length()}")
             if (file.exists()) {
                 try {
                     scoreDao.deleteAllSessions()
@@ -115,8 +115,11 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
 
                     val sessions = scoreDao.getAllSessionsWithRoundsAndEndsSync()
                     Log.d("DEBUG_CSV_IMPORT", "Imported ${sessions.size} sessions from CSV:")
-                    for (s in sessions.take(10)) {
+                    for (s in sessions.take(15)) {
                         Log.d("DEBUG_CSV_IMPORT", " Session id=${s.session.id}, title='${s.session.title}', rounds=${s.roundsWithEnds.size}")
+                        for (r in s.roundsWithEnds) {
+                            Log.d("DEBUG_CSV_IMPORT", "   Round gameNum=${r.round.gameNumber}, totalEnds=${r.round.totalEnds}, arrowsPerEnd=${r.round.arrowsPerEnd}, actualEnds=${r.endsWithShots.size}")
+                        }
                     }
                 } catch (e: Exception) {
                     Log.e("DEBUG_CSV_IMPORT", "CSV IMPORT FAILED: ${e.message}", e)
@@ -148,15 +151,41 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         _pendingExportCsvContent.value = null
     }
 
+    private fun isCsvUri(context: Context, uri: Uri): Boolean {
+        if (uri.toString().endsWith(".csv", ignoreCase = true)) return true
+        try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val buffer = ByteArray(256)
+                val read = stream.read(buffer)
+                if (read > 0) {
+                    val text = String(buffer, 0, read, Charsets.UTF_8)
+                    return text.contains("session_id") || text.contains("date_millis") || text.contains("date_str")
+                }
+            }
+        } catch (_: Exception) {}
+        return false
+    }
+
     fun importDataFromUri(uri: Uri, context: Context) {
         viewModelScope.launch {
             _isImporting.value = true
             try {
-                val result = MyTargetsImporter.importFromUri(context, uri, scoreDao)
-                if (result.csvContent != null) {
-                    _pendingExportCsvContent.value = result.csvContent
+                val isCsv = isCsvUri(context, uri)
+                val count = if (isCsv) {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        val database = AppDatabase.getInstance(context)
+                        database.withTransaction {
+                            CsvExportImportHelper.importCsvFromStream(stream, scoreDao)
+                        }
+                    } ?: 0
+                } else {
+                    val result = MyTargetsImporter.importFromUri(context, uri, scoreDao)
+                    if (result.csvContent != null) {
+                        _pendingExportCsvContent.value = result.csvContent
+                    }
+                    result.count
                 }
-                _statusMessage.value = "${result.count}件のショットデータを正常にインポート（読み込み）しました"
+                _statusMessage.value = "${count}件のショットデータを正常にインポート（読み込み）しました"
             } catch (e: Exception) {
                 e.printStackTrace()
                 val err = e.localizedMessage ?: e.toString()

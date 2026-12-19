@@ -1,5 +1,6 @@
 package com.example.score.ui.scoreboard
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,13 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -33,7 +31,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -77,142 +75,135 @@ fun ScoreboardScreen(
     val cpMarkColor by viewModel.cpMarkColor.collectAsState()
     val bbMarkColor by viewModel.bbMarkColor.collectAsState()
 
+    val context = LocalContext.current
     var isSortedByScore by remember { mutableStateOf(true) }
 
-    val dateFormat = SimpleDateFormat("yyyy/MM/dd", Locale.JAPAN)
-
-    val gamesList = if (sessionWithAllRounds.isNotEmpty()) {
+    val activeRounds = if (sessionWithAllRounds.isNotEmpty()) {
         sessionWithAllRounds
     } else if (roundWithEndsSingle != null) {
         listOf(roundWithEndsSingle!!)
     } else {
-        emptyList()
+        sessionsList.firstOrNull()?.roundsWithEnds ?: emptyList()
     }
 
-    // Find current session index in history list
-    val currentSessionId = gamesList.firstOrNull()?.round?.sessionId
-    val currentSessionIdx = sessionsList.indexOfFirst { it.session.id == currentSessionId }.coerceAtLeast(0)
+    val currentSession = viewModel.currentSession.collectAsState().value
+        ?: sessionsList.find { s -> s.session.id == roundWithEndsSingle?.round?.sessionId }?.session
 
-    val pagerState = rememberPagerState(initialPage = currentSessionIdx) {
-        sessionsList.size.coerceAtLeast(1)
+    val sessionTitle = currentSession?.title ?: "練習記録"
+    val dateStr = currentSession?.let { SimpleDateFormat("yyyy/MM/dd", Locale.JAPAN).format(Date(it.dateMillis)) } ?: ""
+
+    val allShotsInSession = activeRounds.flatMap { r -> r.endsWithShots.flatMap { e -> e.shots } }
+    val totalShotsCount = allShotsInSession.size
+    val shotsWithCoordsCount = allShotsInSession.count { it.xRatio != null && it.yRatio != null }
+    val coordRatio = if (totalShotsCount > 0) shotsWithCoordsCount.toFloat() / totalShotsCount.toFloat() else 0f
+    val canOpenAnalysis = totalShotsCount > 0 && coordRatio >= 0.50f
+
+    val totalScore = activeRounds.sumOf { r ->
+        r.endsWithShots.sumOf { e -> e.shots.sumOf { s -> s.getScoreValue(r.round) } }
+    }
+    val totalHits = allShotsInSession.count { r ->
+        val round = activeRounds.find { it.round.id == r.endId }?.round ?: activeRounds.firstOrNull()?.round
+        if (round != null) r.getScoreValue(round) > 0 else r.scoringRing != -1
+    }
+    val possibleShots = activeRounds.sumOf { r -> r.round.totalEnds * r.round.arrowsPerEnd }
+
+    val countX = allShotsInSession.count { s ->
+        val round = activeRounds.firstOrNull()?.round
+        round != null && s.getScoreText(round) == "X"
+    }
+    val count10 = allShotsInSession.count { s ->
+        val round = activeRounds.firstOrNull()?.round
+        round != null && s.getScoreText(round) == "10"
+    }
+    val count9 = allShotsInSession.count { s ->
+        val round = activeRounds.firstOrNull()?.round
+        round != null && s.getScoreText(round) == "9"
+    }
+    val countM = allShotsInSession.count { s ->
+        val round = activeRounds.firstOrNull()?.round
+        round != null && s.getScoreText(round) == "M"
     }
 
-    // 1. Scroll pager to currentSessionIdx whenever loaded round/session changes from ViewModel
-    LaunchedEffect(currentSessionIdx) {
-        if (currentSessionIdx in 0 until pagerState.pageCount && pagerState.currentPage != currentSessionIdx) {
-            pagerState.scrollToPage(currentSessionIdx)
-        }
-    }
-
-    // 2. Sync viewModel loaded round when user swipes pager to a new page
-    LaunchedEffect(pagerState.currentPage) {
-        if (sessionsList.isNotEmpty() && pagerState.currentPage in sessionsList.indices) {
-            val targetSession = sessionsList[pagerState.currentPage]
-            val targetRoundId = targetSession.roundsWithEnds.firstOrNull()?.round?.id
-            if (targetRoundId != null && targetSession.session.id != currentSessionId) {
-                viewModel.loadRound(targetRoundId)
-            }
-        }
-    }
+    val firstRound = activeRounds.firstOrNull()?.round
+    val bowType = firstRound?.bowType ?: "RC"
+    val bowTypeColor = bowTypeMarkColor(bowType, rcMarkColor, cpMarkColor, bbMarkColor)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("スコアカード", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                title = { Text("スコアカード", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackToHistory) {
-                        Text("←", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("←", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             )
         }
     ) { paddingValues ->
-        if (sessionsList.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("スコアカードがありません", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-            ) { pageIndex ->
-                val sessionItem = sessionsList.getOrNull(pageIndex)
-                val pageGamesList = sessionItem?.roundsWithEnds ?: emptyList()
-                val pageSession = sessionItem?.session
-                val pageDateStr = pageSession?.dateMillis?.let { dateFormat.format(Date(it)) } ?: ""
-                val pageSessionTitle = pageSession?.title ?: "練習記録"
-
-                val pageBowType = pageGamesList.firstOrNull()?.round?.bowType ?: "RC"
-                val pageBowTypeColor = bowTypeMarkColor(pageBowType, rcMarkColor, cpMarkColor, bbMarkColor)
-
-                // Calculations for this page's session
-                val pageTotalScore = pageGamesList.sumOf { g -> g.endsWithShots.sumOf { e -> e.shots.sumOf { s -> s.getScoreValue(g.round) } } }
-                val pageCountX = pageGamesList.sumOf { g -> g.endsWithShots.sumOf { e -> e.shots.count { s -> s.getScoreText(g.round) == "X" } } }
-                val pageCount10 = pageGamesList.sumOf { g -> g.endsWithShots.sumOf { e -> e.shots.count { s -> s.getScoreText(g.round) == "10" } } }
-                val pageCount9 = pageGamesList.sumOf { g -> g.endsWithShots.sumOf { e -> e.shots.count { s -> s.getScoreText(g.round) == "9" } } }
-                val pageCountM = pageGamesList.sumOf { g -> g.endsWithShots.sumOf { e -> e.shots.count { s -> s.getScoreText(g.round) == "M" } } }
-                val pageTotalHits = pageGamesList.sumOf { g -> g.endsWithShots.sumOf { e -> e.shots.count { s -> s.getScoreValue(g.round) > 0 } } }
-                val pageTotalPossibleShots = pageGamesList.sumOf { g -> g.round.totalEnds * g.round.arrowsPerEnd }
-
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            if (activeRounds.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("スコアデータがありません", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Total Summary Grid Table
                     TotalSummaryTable(
-                        totalScore = pageTotalScore,
-                        hits = pageTotalHits,
-                        possibleShots = pageTotalPossibleShots,
-                        countX = pageCountX,
-                        count10 = pageCount10,
-                        count9 = pageCount9,
-                        countM = pageCountM,
-                        sessionTitle = pageSessionTitle,
-                        dateStr = pageDateStr,
-                        bowType = pageBowType,
-                        bowTypeColor = pageBowTypeColor
+                        totalScore = totalScore,
+                        hits = totalHits,
+                        possibleShots = possibleShots,
+                        countX = countX,
+                        count10 = count10,
+                        count9 = count9,
+                        countM = countM,
+                        sessionTitle = sessionTitle,
+                        dateStr = dateStr,
+                        bowType = bowType,
+                        bowTypeColor = bowTypeColor
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Round Tables List
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        itemsIndexed(pageGamesList) { gameIndex, gameRoundWithEnds ->
-                            RoundScoreCardTable(
-                                gameIndex = gameIndex,
-                                gameRoundWithEnds = gameRoundWithEnds,
-                                isSortedByScore = isSortedByScore,
-                                onToggleSort = { isSortedByScore = it },
-                                onEditEndInGame = { endIdx ->
-                                    viewModel.selectGameAndEnd(gameIndex, endIdx)
-                                    onEditEnd(endIdx)
-                                }
-                            )
-                        }
+                    activeRounds.forEachIndexed { gameIndex, gameRoundWithEnds ->
+                        RoundScoreCardTable(
+                            gameIndex = gameIndex,
+                            gameRoundWithEnds = gameRoundWithEnds,
+                            isSortedByScore = isSortedByScore,
+                            onToggleSort = { isSortedByScore = !isSortedByScore },
+                            onSelectEndToEdit = { endIdx ->
+                                viewModel.selectGameAndEnd(gameIndex, endIdx)
+                                onEditEnd(endIdx)
+                            }
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Action Button (Score Analysis)
                     OutlinedButton(
-                        onClick = onOpenAnalysis,
+                        onClick = {
+                            if (canOpenAnalysis) {
+                                onOpenAnalysis()
+                            } else {
+                                val percent = (coordRatio * 100).toInt()
+                                Toast.makeText(
+                                    context,
+                                    "座標データが5割以上登録されている場合のみ解析できます（現在: ${percent}%）",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(42.dp),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        enabled = canOpenAnalysis
                     ) {
                         Text("スコア解析", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
@@ -236,73 +227,75 @@ private fun TotalSummaryTable(
     bowType: String,
     bowTypeColor: Int
 ) {
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, Color.Black, RoundedCornerShape(4.dp)),
-        shape = RoundedCornerShape(4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .border(1.2.dp, Color.Black, RoundedCornerShape(4.dp))
+            .background(Color.Black)
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column {
-            // Header Row: Date & Title (Left)
+        // Top Row: 2026/12/17 [CP] 練習記録
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = dateStr,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = Color.White
+            )
+            BowTypeBadge(bowType = bowType, colorArgb = bowTypeColor)
+            Text(
+                text = sessionTitle,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = Color.White,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+
+        // 6-Column Table: Total | Hits | X | 10 | 9 | M
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(0.8.dp, Color(0xFF424242), RoundedCornerShape(4.dp))
+        ) {
+            // Header Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start
+                    .background(Color(0xFF262626))
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = dateStr,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
-                    BowTypeBadge(bowType = bowType, colorArgb = bowTypeColor)
-                    Text(
-                        text = sessionTitle,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                TableCell("Total", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+                TableCell("Hits", modifier = Modifier.weight(1.2f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+                TableCell("X", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+                TableCell("10", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+                TableCell("9", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+                TableCell("M", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
             }
-            HorizontalDivider(color = Color.Black, thickness = 1.dp)
+            HorizontalDivider(color = Color(0xFF424242), thickness = 0.5.dp)
 
-            // Headers: Total | Hits | X | 10 | 9 | M
+            // Values Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(Color(0xFF141414))
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TableCell("Total", modifier = Modifier.weight(1.2f), isHeader = true, fontSize = 11.sp)
-                TableCell("Hits", modifier = Modifier.weight(1.2f), isHeader = true, fontSize = 11.sp)
-                TableCell("X", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp)
-                TableCell("10", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp)
-                TableCell("9", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp)
-                TableCell("M", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp)
-            }
-            HorizontalDivider(color = Color.Black, thickness = 1.dp)
-
-            // Values
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TableCell("$totalScore", modifier = Modifier.weight(1.2f), isBold = true, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                TableCell("$hits / $possibleShots", modifier = Modifier.weight(1.2f), fontSize = 11.sp)
-                TableCell("$countX", modifier = Modifier.weight(1f), fontSize = 11.sp)
-                TableCell("$count10", modifier = Modifier.weight(1f), fontSize = 11.sp)
-                TableCell("$count9", modifier = Modifier.weight(1f), fontSize = 11.sp)
-                TableCell("$countM", modifier = Modifier.weight(1f), fontSize = 11.sp)
+                TableCell("$totalScore", modifier = Modifier.weight(1f), isBold = true, fontSize = 13.sp, color = Color.White)
+                TableCell("$hits / $possibleShots", modifier = Modifier.weight(1.2f), isBold = true, fontSize = 12.sp, color = Color.White)
+                TableCell("$countX", modifier = Modifier.weight(1f), isBold = true, fontSize = 12.sp, color = Color.White)
+                TableCell("$count10", modifier = Modifier.weight(1f), isBold = true, fontSize = 12.sp, color = Color.White)
+                TableCell("$count9", modifier = Modifier.weight(1f), isBold = true, fontSize = 12.sp, color = Color.White)
+                TableCell("$countM", modifier = Modifier.weight(1f), isBold = true, fontSize = 12.sp, color = Color.White)
             }
         }
     }
@@ -313,8 +306,8 @@ private fun RoundScoreCardTable(
     gameIndex: Int,
     gameRoundWithEnds: RoundWithEnds,
     isSortedByScore: Boolean,
-    onToggleSort: (Boolean) -> Unit,
-    onEditEndInGame: (Int) -> Unit
+    onToggleSort: () -> Unit,
+    onSelectEndToEdit: (Int) -> Unit
 ) {
     val round = gameRoundWithEnds.round
     val endsWithShots = gameRoundWithEnds.endsWithShots.sortedBy { it.end.endNumber }
@@ -332,18 +325,16 @@ private fun RoundScoreCardTable(
             .fillMaxWidth()
             .border(1.2.dp, Color.Black, RoundedCornerShape(4.dp))
     ) {
-        // Round Title Header (e.g. Round 1) with Sort Toggle on far right edge
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black)
-                .padding(vertical = 3.dp, horizontal = 6.dp),
-            contentAlignment = Alignment.CenterStart
+                .padding(vertical = 3.dp, horizontal = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Round ${round.gameNumber} (${round.distance})",
@@ -352,29 +343,33 @@ private fun RoundScoreCardTable(
                     color = Color.White
                 )
 
-                // Sort Toggle Switch: 射順 vs スコア順
+                // Exact matching mini toggle switch: 射順 [Mini Switch] スコア順
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .clickable { onToggleSort() }
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "射順",
-                        color = if (!isSortedByScore) ColorGold else Color.LightGray,
                         fontSize = 10.sp,
-                        fontWeight = if (!isSortedByScore) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = FontWeight.Bold,
+                        color = if (!isSortedByScore) ColorGold else Color.Gray
                     )
-
                     Switch(
                         checked = isSortedByScore,
-                        onCheckedChange = onToggleSort,
-                        modifier = Modifier.scale(0.55f)
+                        onCheckedChange = { onToggleSort() },
+                        modifier = Modifier
+                            .scale(0.65f)
+                            .height(16.dp)
+                            .width(30.dp)
                     )
-
                     Text(
                         text = "スコア順",
-                        color = if (isSortedByScore) ColorGold else Color.LightGray,
                         fontSize = 10.sp,
-                        fontWeight = if (isSortedByScore) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSortedByScore) ColorGold else Color.Gray
                     )
                 }
             }
@@ -384,31 +379,31 @@ private fun RoundScoreCardTable(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(Color(0xFF262626)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TableCell("End", modifier = Modifier.width(32.dp), isHeader = true, fontSize = 11.sp)
-            TableCell("Arrows", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp)
-            TableCell("Score", modifier = Modifier.width(42.dp), isHeader = true, fontSize = 11.sp)
-            TableCell("R.Total", modifier = Modifier.width(48.dp), isHeader = true, fontSize = 11.sp)
+            TableCell("End", modifier = Modifier.width(32.dp), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+            TableCell("Arrows", modifier = Modifier.weight(1f), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+            TableCell("Score", modifier = Modifier.width(42.dp), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
+            TableCell("R.Total", modifier = Modifier.width(48.dp), isHeader = true, fontSize = 11.sp, color = Color.LightGray)
         }
-        HorizontalDivider(color = Color.Black, thickness = 1.dp)
+        HorizontalDivider(color = Color(0xFF424242), thickness = 0.5.dp)
 
-        // Table Header Row 2: 1 | 2 | 3 | 4 | 5 | 6
+        // Table Header Row 2: Numbers 1 2 3 4 5 6 above arrow columns
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(Color(0xFF1F1F1F))
+                .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.width(32.dp))
+            Spacer(modifier = Modifier.width(32.dp))
             Row(modifier = Modifier.weight(1f)) {
-                for (colIdx in 0 until arrowsPerEnd) {
-                    TableCell("${colIdx + 1}", modifier = Modifier.weight(1f), isHeader = true, fontSize = 10.sp)
+                for (i in 1..arrowsPerEnd) {
+                    TableCell("$i", modifier = Modifier.weight(1f), isHeader = true, fontSize = 10.sp, color = Color.Gray)
                 }
             }
-            Box(modifier = Modifier.width(42.dp))
-            Box(modifier = Modifier.width(48.dp))
+            Spacer(modifier = Modifier.width(90.dp))
         }
         HorizontalDivider(color = Color.Black, thickness = 1.dp)
 
@@ -427,14 +422,11 @@ private fun RoundScoreCardTable(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onEditEndInGame(endIdx) }
+                    .clickable { onSelectEndToEdit(endIdx) }
                     .padding(vertical = 2.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // End Number (1, 2, 3...)
                 TableCell("${endIdx + 1}", modifier = Modifier.width(32.dp), isBold = true, fontSize = 11.sp)
-
-                // 6 Fixed Sub-columns for Arrows
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
@@ -446,18 +438,17 @@ private fun RoundScoreCardTable(
                             contentAlignment = Alignment.Center
                         ) {
                             if (shot != null) {
-                                MiniShotBadge(scoreText = shot.getScoreText(round), targetType = round.targetType)
+                                MiniShotBadge(
+                                    scoreText = shot.getScoreText(round),
+                                    targetType = round.targetType
+                                )
                             } else {
                                 Text("-", fontSize = 11.sp, color = Color.Gray)
                             }
                         }
                     }
                 }
-
-                // End Score
                 TableCell("$endTotal", modifier = Modifier.width(42.dp), isBold = true, fontSize = 11.sp)
-
-                // Running Total
                 TableCell(
                     text = "$runningTotal",
                     modifier = Modifier.width(48.dp),
@@ -469,7 +460,7 @@ private fun RoundScoreCardTable(
             HorizontalDivider(color = Color.Gray.copy(alpha = 0.4f), thickness = 0.5.dp)
         }
 
-        // Round Stats Footer (X, 10, 9, M, Total)
+        // Footer
         HorizontalDivider(color = Color.Black, thickness = 1.dp)
         Row(
             modifier = Modifier

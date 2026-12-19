@@ -96,11 +96,26 @@ object CsvExportImportHelper {
         val colIndex = headerCols.withIndex().associate { it.value to it.index }
 
         val dataLines = lines.drop(1).filter { it.isNotBlank() }
-        var importedShotsCount = 0
+        if (dataLines.isEmpty()) return 0
 
-        val sessionMap = mutableMapOf<String, Long>()
-        val roundMap = mutableMapOf<String, Long>()
-        val endMap = mutableMapOf<String, Long>()
+        class ParsedRow(
+            val rawSessionId: Long,
+            val dateMillis: Long,
+            val sessionTitle: String,
+            val rawRoundId: Long,
+            val gameNumber: Int,
+            val distance: String,
+            val bowType: String,
+            val targetType: TargetType,
+            val csvTotalEnds: Int,
+            val endNumber: Int,
+            val shotNumber: Int,
+            val scoringRing: Int,
+            val xRatio: Float?,
+            val yRatio: Float?
+        )
+
+        val parsedRows = mutableListOf<ParsedRow>()
 
         for (line in dataLines) {
             val cols = parseCsvLine(line)
@@ -115,100 +130,114 @@ object CsvExportImportHelper {
             val dateMillisVal = getCol("date_millis")
             val dateStrVal = getCol("date_str").ifBlank { getCol("date") }
 
-            val dateMillis = dateMillisVal.toLongOrNull()
-                ?: dateMillisVal.toDoubleOrNull()?.toLong()
-                ?: run {
-                    if (dateStrVal.isNotBlank()) {
-                        val dateFormats = listOf(
-                            "yyyy/M/d H:mm:ss",
-                            "yyyy/M/d H:mm",
-                            "yyyy/M/d",
-                            "yyyy/MM/dd HH:mm:ss",
-                            "yyyy/MM/dd HH:mm",
-                            "yyyy/MM/dd",
-                            "yyyy-M-d H:mm:ss",
-                            "yyyy-M-d H:mm",
-                            "yyyy-M-d",
-                            "yyyy-MM-dd HH:mm:ss",
-                            "yyyy-MM-dd"
-                        )
-                        var parsedTime: Long? = null
-                        for (pattern in dateFormats) {
-                            try {
-                                val sdf = SimpleDateFormat(pattern, Locale.JAPAN)
-                                val d = sdf.parse(dateStrVal)
-                                if (d != null) {
-                                    parsedTime = d.time
-                                    break
-                                }
-                            } catch (_: Exception) {
-                            }
-                        }
-                        parsedTime ?: System.currentTimeMillis()
-                    } else {
-                        System.currentTimeMillis()
-                    }
-                }
+            val dateMillis = if (dateMillisVal.isNotBlank() && dateMillisVal.toLongOrNull() != null && dateMillisVal.toLongOrNull()!! > 10000000000L) {
+                dateMillisVal.toLongOrNull()!!
+            } else {
+                MyTargetsImporter.parseDateStringToMillis(dateStrVal.ifBlank { dateMillisVal })
+            }
 
             val sessionTitle = getCol("session_title").ifBlank { "練習記録" }
-
-            val sessionKey = if (rawSessionId > 0) "session_$rawSessionId" else "${dateMillis}_$sessionTitle"
-
-            val sessionId = sessionMap.getOrPut(sessionKey) {
-                scoreDao.insertSession(
-                    TrainingSession(
-                        title = sessionTitle,
-                        dateMillis = dateMillis
-                    )
-                )
-            }
-
             val rawRoundId = getCol("round_id").toLongOrNull() ?: 0L
             val gameNumber = getCol("game_number").toIntOrNull() ?: 1
-            val roundKey = "${sessionId}_$rawRoundId"
+            val distance = getCol("distance").ifBlank { "70m" }
+            val bowType = getCol("bow_type").ifBlank { "RC" }
+            val targetTypeName = getCol("target_type")
+            val targetType = TargetType.entries.find { it.name == targetTypeName } ?: TargetType.WA_10_RING
+            val csvTotalEnds = getCol("total_ends").toIntOrNull() ?: 0
 
-            val roundId = roundMap.getOrPut(roundKey) {
-                val targetTypeName = getCol("target_type")
-                val targetType = TargetType.entries.find { it.name == targetTypeName } ?: TargetType.WA_10_RING
-                scoreDao.insertRound(
-                    Round(
-                        sessionId = sessionId,
-                        gameNumber = gameNumber,
-                        distance = getCol("distance").ifBlank { "70m" },
-                        bowType = getCol("bow_type").ifBlank { "RC" },
-                        targetType = targetType,
-                        arrowsPerEnd = getCol("arrows_per_end").toIntOrNull() ?: 6,
-                        totalEnds = getCol("total_ends").toIntOrNull() ?: 6
-                    )
-                )
-            }
-
-            val rawEndId = getCol("end_id").toLongOrNull() ?: 0L
             val endNumber = getCol("end_number").toIntOrNull() ?: 1
-            val endKey = if (rawEndId > 0) "end_$rawEndId" else "${roundId}_$endNumber"
-
-            val endId = endMap.getOrPut(endKey) {
-                scoreDao.insertEnd(
-                    End(
-                        roundId = roundId,
-                        endNumber = endNumber
-                    )
-                )
-            }
-
-            val shotNumber = getCol("shot_number").toIntOrNull() ?: (importedShotsCount + 1)
+            val shotNumber = getCol("shot_number").toIntOrNull() ?: 1
             val scoringRing = getCol("scoring_ring").toIntOrNull() ?: 0
 
             val xRatio = getCol("x_ratio").toFloatOrNull()
             val yRatio = getCol("y_ratio").toFloatOrNull()
 
+            parsedRows.add(
+                ParsedRow(
+                    rawSessionId, dateMillis, sessionTitle,
+                    rawRoundId, gameNumber, distance, bowType, targetType,
+                    csvTotalEnds, endNumber,
+                    shotNumber, scoringRing, xRatio, yRatio
+                )
+            )
+        }
+
+        // Calculate max ends and actual max shots per end per round
+        val roundStats = mutableMapOf<String, Pair<Int, Int>>() // roundKey -> Pair(maxEnds, maxShotsInAnyEnd)
+        val roundShotsPerEnd = mutableMapOf<String, MutableMap<Int, Int>>() // roundKey -> Map(endNumber -> shotCount)
+
+        for (row in parsedRows) {
+            val sessionKey = if (row.rawSessionId > 0) "session_${row.rawSessionId}" else "${row.dateMillis}_${row.sessionTitle}"
+            val roundKey = "${sessionKey}_${row.rawRoundId}"
+
+            val endShotsMap = roundShotsPerEnd.getOrPut(roundKey) { mutableMapOf() }
+            endShotsMap[row.endNumber] = (endShotsMap[row.endNumber] ?: 0) + 1
+
+            val current = roundStats.getOrDefault(roundKey, Pair(0, 0))
+
+            val newEnds = maxOf(current.first, row.csvTotalEnds, row.endNumber)
+            val newArrows = maxOf(current.second, row.shotNumber, endShotsMap[row.endNumber]!!)
+            roundStats[roundKey] = Pair(newEnds, newArrows)
+        }
+
+        val sessionMap = mutableMapOf<String, Long>()
+        val roundMap = mutableMapOf<String, Long>()
+        val endMap = mutableMapOf<String, Long>() // key = "${roundId}_${endNumber}" -> pre-populated endId
+
+        var importedShotsCount = 0
+
+        for (row in parsedRows) {
+            val sessionKey = if (row.rawSessionId > 0) "session_${row.rawSessionId}" else "${row.dateMillis}_${row.sessionTitle}"
+
+            val sessionId = sessionMap.getOrPut(sessionKey) {
+                scoreDao.insertSession(
+                    TrainingSession(
+                        title = row.sessionTitle,
+                        dateMillis = row.dateMillis
+                    )
+                )
+            }
+
+            val roundKey = "${sessionKey}_${row.rawRoundId}"
+
+            val roundId = roundMap.getOrPut(roundKey) {
+                val stats = roundStats[roundKey] ?: Pair(6, 6)
+                val totalEnds = if (stats.first > 0) stats.first else 6
+                val arrowsPerEnd = if (stats.second in 1..3) 3 else if (stats.second > 3) stats.second else 6
+
+                val rId = scoreDao.insertRound(
+                    Round(
+                        sessionId = sessionId,
+                        gameNumber = row.gameNumber,
+                        distance = row.distance,
+                        bowType = row.bowType,
+                        targetType = row.targetType,
+                        arrowsPerEnd = arrowsPerEnd,
+                        totalEnds = totalEnds
+                    )
+                )
+
+                // Pre-populate all End entities 1..totalEnds and store their IDs in endMap
+                for (eNum in 1..totalEnds) {
+                    val eId = scoreDao.insertEnd(End(roundId = rId, endNumber = eNum))
+                    endMap["${rId}_$eNum"] = eId
+                }
+
+                rId
+            }
+
+            // Use pre-populated endId from endMap to prevent duplicate/empty ends
+            val endId = endMap["${roundId}_${row.endNumber}"] ?: scoreDao.insertEnd(
+                End(roundId = roundId, endNumber = row.endNumber)
+            ).also { endMap["${roundId}_${row.endNumber}"] = it }
+
             scoreDao.insertShot(
                 Shot(
                     endId = endId,
-                    shotNumber = shotNumber,
-                    scoringRing = scoringRing,
-                    xRatio = xRatio,
-                    yRatio = yRatio
+                    shotNumber = row.shotNumber,
+                    scoringRing = row.scoringRing,
+                    xRatio = row.xRatio,
+                    yRatio = row.yRatio
                 )
             )
             importedShotsCount++
