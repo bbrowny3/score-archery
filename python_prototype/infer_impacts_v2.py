@@ -55,7 +55,9 @@ def main():
                 resized=cv2.resize(patch,(size,size),interpolation=cv2.INTER_AREA)
                 inp=torch.from_numpy(resized.astype('float32').transpose(2,0,1).copy()/255.).unsqueeze(0).to(device)
                 with torch.no_grad():
-                    hm=F.softmax(model(inp).flatten(1),dim=1).reshape(size,size)[0].cpu().numpy()
+                    hm=F.softmax(model(inp).flatten(1),dim=1).reshape(size,size).cpu().numpy()
+                if hm.ndim != 2:
+                    raise ValueError(f'予測ヒートマップの次元が異常です: {hm.shape}')
                 py,px=np.unravel_index(int(np.argmax(hm)),hm.shape)
                 sx=left+float(px)*side/size;sy=top+float(py)*side/size
                 x=sx/(w/orig_w);y=sy/(h/orig_h)

@@ -1,0 +1,9 @@
+{
+  "mode": "photo_grouped_kfold",
+  "labeled_photos": 5,
+  "labeled_targets": 17,
+  "folds": 5,
+  "mean_error_prepared_image_px": 9.95,
+  "median_error_prepared_image_px": 4.48,
+  "warning": "Grouped by photo only; site-grouped evaluation requires site labels."
+}

@@ -1,0 +1,7 @@
+{
+  "labels": "E:\\Android Studio Project\\Score\\python_prototype",
+  "test": "E:\\Android Studio Project\\Score\\python_prototype\\的サンプル",
+  "epochs": 60,
+  "folds": 5,
+  "crop_size": 160
+}

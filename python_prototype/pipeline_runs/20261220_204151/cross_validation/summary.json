@@ -1,0 +1,9 @@
+{
+  "mode": "single_photo_leave_one_target_out",
+  "labeled_photos": 1,
+  "labeled_targets": 6,
+  "folds": 6,
+  "mean_error_prepared_image_px": 9.96,
+  "median_error_prepared_image_px": 5.99,
+  "warning": "The one-photo mode cannot evaluate generalization across sites or lighting."
+}

@@ -10,43 +10,320 @@
         {
           "id": 1,
           "target": 1,
-          "x": 1181.35,
-          "y": 1098.86,
+          "x": 1182.94,
+          "y": 1098.13,
           "uncertain": false
         },
         {
           "id": 2,
           "target": 2,
-          "x": 1174.47,
-          "y": 1677.17,
+          "x": 1175.07,
+          "y": 1677.41,
           "uncertain": false
         },
         {
           "id": 3,
           "target": 3,
-          "x": 1198.76,
-          "y": 2206.24,
+          "x": 1196.78,
+          "y": 2208.76,
           "uncertain": false
         },
         {
           "id": 4,
           "target": 4,
-          "x": 1873.39,
-          "y": 1113.24,
+          "x": 1870.03,
+          "y": 1113.93,
           "uncertain": false
         },
         {
           "id": 5,
           "target": 5,
-          "x": 1748.1,
-          "y": 1622.73,
+          "x": 1748.57,
+          "y": 1624.64,
+          "uncertain": false
+        },
+        {
+          "id": 6,
+          "target": 5,
+          "x": 1860.17,
+          "y": 2245.93,
+          "uncertain": false
+        },
+        {
+          "id": 7,
+          "target": 6,
+          "x": 1861.49,
+          "y": 2244.8,
+          "uncertain": false
+        }
+      ]
+    },
+    "PXL_20261218_230529454.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": [
+        {
+          "id": 1,
+          "target": 1,
+          "x": 1183.48,
+          "y": 968.57,
+          "uncertain": false
+        },
+        {
+          "id": 2,
+          "target": 2,
+          "x": 1221.08,
+          "y": 1503.63,
+          "uncertain": false
+        },
+        {
+          "id": 3,
+          "target": 3,
+          "x": 1298.8,
+          "y": 2257.12,
+          "uncertain": false
+        },
+        {
+          "id": 4,
+          "target": 4,
+          "x": 1855.7,
+          "y": 967.33,
+          "uncertain": false
+        },
+        {
+          "id": 5,
+          "target": 5,
+          "x": 1900.67,
+          "y": 1597.99,
           "uncertain": false
         },
         {
           "id": 6,
           "target": 6,
-          "x": 1860.23,
-          "y": 2246.97,
+          "x": 1887.02,
+          "y": 2139.44,
+          "uncertain": false
+        }
+      ]
+    },
+    "PXL_20261218_230934199.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_231349375.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_231354145.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_231745895.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_231748305.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_232144574.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_232147445.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_232923164.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_232925457.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_233340681.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_233342665.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_234113754.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_234116799.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_234927621.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261218_235344869.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261219_000113601.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261220_004116101.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": [
+        {
+          "id": 1,
+          "target": 1,
+          "x": 1461.62,
+          "y": 1253.48,
+          "uncertain": false
+        },
+        {
+          "id": 2,
+          "target": 2,
+          "x": 1451.25,
+          "y": 1939.35,
+          "uncertain": false
+        },
+        {
+          "id": 3,
+          "target": 3,
+          "x": 1420.43,
+          "y": 2780.71,
+          "uncertain": false
+        },
+        {
+          "id": 4,
+          "target": 4,
+          "x": 583.94,
+          "y": 1302.42,
+          "uncertain": false
+        },
+        {
+          "id": 5,
+          "target": 5,
+          "x": 674.61,
+          "y": 1917.34,
+          "uncertain": false
+        },
+        {
+          "id": 6,
+          "target": 6,
+          "x": 548.7,
+          "y": 2781.09,
+          "uncertain": false
+        }
+      ]
+    },
+    "PXL_20261220_004609207.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": []
+    },
+    "PXL_20261220_005151537.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": [
+        {
+          "id": 1,
+          "target": 1,
+          "x": 1598.99,
+          "y": 1072.69,
+          "uncertain": false
+        },
+        {
+          "id": 2,
+          "target": 2,
+          "x": 1503.88,
+          "y": 1717.04,
+          "uncertain": false
+        },
+        {
+          "id": 3,
+          "target": 4,
+          "x": 920.1,
+          "y": 1087.49,
+          "uncertain": false
+        },
+        {
+          "id": 4,
+          "target": 5,
+          "x": 915.07,
+          "y": 1672.85,
+          "uncertain": false
+        },
+        {
+          "id": 5,
+          "target": 6,
+          "x": 841.87,
+          "y": 2202.45,
+          "uncertain": false
+        }
+      ]
+    },
+    "PXL_20261220_005714809.MP.jpg": {
+      "width": 3000,
+      "height": 4000,
+      "points": [
+        {
+          "id": 1,
+          "target": 1,
+          "x": 1756.98,
+          "y": 1138.8,
+          "uncertain": false
+        },
+        {
+          "id": 2,
+          "target": 2,
+          "x": 1690.71,
+          "y": 1757.63,
+          "uncertain": false
+        },
+        {
+          "id": 3,
+          "target": 3,
+          "x": 1738.42,
+          "y": 2366.26,
+          "uncertain": false
+        },
+        {
+          "id": 4,
+          "target": 4,
+          "x": 940.52,
+          "y": 1145.82,
+          "uncertain": false
+        },
+        {
+          "id": 5,
+          "target": 5,
+          "x": 1035.6,
+          "y": 1683.67,
+          "uncertain": false
+        },
+        {
+          "id": 6,
+          "target": 6,
+          "x": 995.62,
+          "y": 2403.3,
           "uncertain": false
         }
       ]
