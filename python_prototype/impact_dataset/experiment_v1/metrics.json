@@ -1,0 +1,12 @@
+{
+  "training_image": "0000_PXL_20261218_230132360.MP.png",
+  "input_size": [
+    384,
+    512
+  ],
+  "training_loss_final": 0.11195611208677292,
+  "ground_truth_peaks": 6,
+  "prediction_peaks": 30,
+  "peak_threshold_is_heuristic": true,
+  "note": "The same image was both trained and tested; generalization not evaluated."
+}

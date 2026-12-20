@@ -215,19 +215,19 @@ fun TargetCanvas(
                         if (arrowsPerEnd <= 3) {
                             val spotRadius = maxRadius * 0.30f
                             val dy = maxRadius * 0.64f
-                            draw6RingTarget(cx, cy - dy, spotRadius)
-                            draw6RingTarget(cx, cy, spotRadius)
-                            draw6RingTarget(cx, cy + dy, spotRadius)
+                            draw5RingTarget(cx, cy - dy, spotRadius)
+                            draw5RingTarget(cx, cy, spotRadius)
+                            draw5RingTarget(cx, cy + dy, spotRadius)
                         } else {
                             val spotRadius = maxRadius * 0.26f
                             val dx = maxRadius * 0.30f
                             val dy = maxRadius * 0.60f
-                            draw6RingTarget(cx - dx, cy - dy, spotRadius)
-                            draw6RingTarget(cx - dx, cy, spotRadius)
-                            draw6RingTarget(cx - dx, cy + dy, spotRadius)
-                            draw6RingTarget(cx + dx, cy - dy, spotRadius)
-                            draw6RingTarget(cx + dx, cy, spotRadius)
-                            draw6RingTarget(cx + dx, cy + dy, spotRadius)
+                            draw5RingTarget(cx - dx, cy - dy, spotRadius)
+                            draw5RingTarget(cx - dx, cy, spotRadius)
+                            draw5RingTarget(cx - dx, cy + dy, spotRadius)
+                            draw5RingTarget(cx + dx, cy - dy, spotRadius)
+                            draw5RingTarget(cx + dx, cy, spotRadius)
+                            draw5RingTarget(cx + dx, cy + dy, spotRadius)
                         }
                     }
                     TargetType.WA_FIELD -> {
@@ -276,8 +276,8 @@ fun TargetCanvas(
         if (isDragging && dragPos != null) {
             val dPos = dragPos!!
 
-            // 1. Magnifying Glass Loupe Lens (Radius 70dp, Positioned to the LEFT of finger by 110dp)
-            val loupeRadius = 70.dp.toPx()
+            // 1. Magnifying Glass Loupe Lens (Radius 75dp, Positioned to the LEFT of finger by 110dp)
+            val loupeRadius = 75.dp.toPx()
             val loupeCenterX = (dPos.x - 110.dp.toPx()).coerceAtLeast(loupeRadius + 10.dp.toPx())
             val loupeCenterY = dPos.y.coerceIn(loupeRadius + 10.dp.toPx(), size.height - loupeRadius - 10.dp.toPx())
             val loupeCenter = Offset(loupeCenterX, loupeCenterY)
@@ -290,9 +290,9 @@ fun TargetCanvas(
                 // Background fill inside loupe
                 drawCircle(color = Color(0xFF1E1E1E), radius = loupeRadius, center = loupeCenter)
 
-                // Magnified target view inside loupe (2.8x zoom)
+                // Magnified target view inside loupe (4.0x zoom for enhanced visibility)
                 translate(left = loupeCenter.x - dPos.x, top = loupeCenter.y - dPos.y) {
-                    scale(scale = 2.8f, pivot = dPos) {
+                    scale(scale = 4.0f, pivot = dPos) {
                         translate(left = offsetX, top = offsetY) {
                             scale(scale = scale, pivot = Offset(cx, cy)) {
                                 when (targetType) {
@@ -302,19 +302,19 @@ fun TargetCanvas(
                                         if (arrowsPerEnd <= 3) {
                                             val spotRadius = maxRadius * 0.30f
                                             val dy = maxRadius * 0.64f
-                                            draw6RingTarget(cx, cy - dy, spotRadius)
-                                            draw6RingTarget(cx, cy, spotRadius)
-                                            draw6RingTarget(cx, cy + dy, spotRadius)
+                                            draw5RingTarget(cx, cy - dy, spotRadius)
+                                            draw5RingTarget(cx, cy, spotRadius)
+                                            draw5RingTarget(cx, cy + dy, spotRadius)
                                         } else {
                                             val spotRadius = maxRadius * 0.26f
                                             val dx = maxRadius * 0.30f
                                             val dy = maxRadius * 0.60f
-                                            draw6RingTarget(cx - dx, cy - dy, spotRadius)
-                                            draw6RingTarget(cx - dx, cy, spotRadius)
-                                            draw6RingTarget(cx - dx, cy + dy, spotRadius)
-                                            draw6RingTarget(cx + dx, cy - dy, spotRadius)
-                                            draw6RingTarget(cx + dx, cy, spotRadius)
-                                            draw6RingTarget(cx + dx, cy + dy, spotRadius)
+                                            draw5RingTarget(cx - dx, cy - dy, spotRadius)
+                                            draw5RingTarget(cx - dx, cy, spotRadius)
+                                            draw5RingTarget(cx - dx, cy + dy, spotRadius)
+                                            draw5RingTarget(cx + dx, cy - dy, spotRadius)
+                                            draw5RingTarget(cx + dx, cy, spotRadius)
+                                            draw5RingTarget(cx + dx, cy + dy, spotRadius)
                                         }
                                     }
                                     TargetType.WA_FIELD -> drawFieldTarget(cx, cy, maxRadius)
@@ -325,7 +325,7 @@ fun TargetCanvas(
                 }
 
                 // Precision Crosshair inside Loupe
-                val crosshairSize = 16.dp.toPx()
+                val crosshairSize = 18.dp.toPx()
                 drawLine(Color.White, Offset(loupeCenter.x - crosshairSize - 1, loupeCenter.y), Offset(loupeCenter.x + crosshairSize + 1, loupeCenter.y), strokeWidth = 4.dp.toPx())
                 drawLine(Color.White, Offset(loupeCenter.x, loupeCenter.y - crosshairSize - 1), Offset(loupeCenter.x, loupeCenter.y + crosshairSize + 1), strokeWidth = 4.dp.toPx())
                 drawLine(Color.Red, Offset(loupeCenter.x - crosshairSize, loupeCenter.y), Offset(loupeCenter.x + crosshairSize, loupeCenter.y), strokeWidth = 2.dp.toPx())
@@ -400,6 +400,25 @@ internal fun DrawScope.draw10RingTarget(cx: Float, cy: Float, radius: Float) {
     )
 
     val crossSize = 5.dp.toPx()
+    drawLine(Color.Black, Offset(cx - crossSize, cy), Offset(cx + crossSize, cy), strokeWidth = 1.dp.toPx())
+    drawLine(Color.Black, Offset(cx, cy - crossSize), Offset(cx, cy + crossSize), strokeWidth = 1.dp.toPx())
+}
+
+internal fun DrawScope.draw5RingTarget(cx: Float, cy: Float, radius: Float) {
+    drawTargetRing(cx, cy, radius * 1.000f, ColorBlue, isOutlineDark = true)   // 6 ring (outer edge)
+    drawTargetRing(cx, cy, radius * 0.800f, ColorRed, isOutlineDark = true)    // 7 ring
+    drawTargetRing(cx, cy, radius * 0.600f, ColorRed, isOutlineDark = true)    // 8 ring
+    drawTargetRing(cx, cy, radius * 0.400f, ColorGold, isOutlineDark = true)   // 9 ring
+    drawTargetRing(cx, cy, radius * 0.200f, ColorGold, isOutlineDark = true)   // 10 ring
+
+    drawCircle(
+        color = Color.Black.copy(alpha = 0.5f),
+        radius = radius * 0.100f,
+        center = Offset(cx, cy),
+        style = Stroke(width = 1.dp.toPx())
+    )
+
+    val crossSize = 4.dp.toPx()
     drawLine(Color.Black, Offset(cx - crossSize, cy), Offset(cx + crossSize, cy), strokeWidth = 1.dp.toPx())
     drawLine(Color.Black, Offset(cx, cy - crossSize), Offset(cx, cy + crossSize), strokeWidth = 1.dp.toPx())
 }
@@ -549,7 +568,22 @@ internal fun calculateScoreAndCoords(
                 else -> -1
             }
         }
-        TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
+        TargetType.WA_3_SPOT -> {
+            // 5-Ring Target thresholds (20% per scoring ring):
+            // 0: X (<=0.10), 1: 10 (<=0.20), 2: 9 (<=0.40), 3: 8 (<=0.60), 4: 7 (<=0.80), 5: 6 (<=1.00)
+            when {
+                rRatio <= 0.10f -> 0
+                rRatio <= 0.20f -> 1
+                rRatio <= 0.40f -> 2
+                rRatio <= 0.60f -> 3
+                rRatio <= 0.80f -> 4
+                rRatio <= 1.00f -> 5
+                else -> -1
+            }
+        }
+        TargetType.WA_6_RING -> {
+            // 6-Ring Target thresholds (16.6% per scoring ring):
+            // 0: X (<=0.083), 1: 10 (<=0.166), 2: 9 (<=0.333), 3: 8 (<=0.500), 4: 7 (<=0.666), 5: 6 (<=0.833), 6: 5 (<=1.000)
             when {
                 rRatio <= 0.083f -> 0
                 rRatio <= 0.166f -> 1

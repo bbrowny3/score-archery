@@ -178,7 +178,7 @@ private fun evalShiftedScoringRing(dist: Float, targetType: TargetType): Int {
                 else -> -1
             }
         }
-        TargetType.WA_3_SPOT, TargetType.WA_6_RING -> {
+        TargetType.WA_3_SPOT -> {
             when {
                 dist <= 0.0833f -> 0 // X
                 dist <= 0.1667f -> 1 // 10
@@ -186,6 +186,18 @@ private fun evalShiftedScoringRing(dist: Float, targetType: TargetType): Int {
                 dist <= 0.5000f -> 3 // 8
                 dist <= 0.6667f -> 4 // 7
                 dist <= 1.0000f -> 5 // 6
+                else -> -1
+            }
+        }
+        TargetType.WA_6_RING -> {
+            when {
+                dist <= 0.0833f -> 0 // X
+                dist <= 0.1667f -> 1 // 10
+                dist <= 0.3333f -> 2 // 9
+                dist <= 0.5000f -> 3 // 8
+                dist <= 0.6667f -> 4 // 7
+                dist <= 0.8333f -> 5 // 6
+                dist <= 1.0000f -> 6 // 5
                 else -> -1
             }
         }
@@ -362,13 +374,15 @@ fun ScoreAnalysisTarget(
         val maxRadius = min(cx, cy)
 
         // Draw correct single target face for analysis:
-        // WA_3_SPOT and WA_6_RING both use a single 6-ring target face (draw6RingTarget)
         when (targetType) {
             TargetType.WA_10_RING -> {
                 draw10RingTarget(cx, cy, maxRadius)
             }
-            TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
+            TargetType.WA_6_RING -> {
                 draw6RingTarget(cx, cy, maxRadius)
+            }
+            TargetType.WA_3_SPOT -> {
+                draw5RingTarget(cx, cy, maxRadius)
             }
             TargetType.WA_FIELD -> {
                 drawFieldTarget(cx, cy, maxRadius)

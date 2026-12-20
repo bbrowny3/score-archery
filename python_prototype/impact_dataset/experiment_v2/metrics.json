@@ -1,0 +1,86 @@
+{
+  "training_photo": "PXL_20261218_230132360.MP.jpg",
+  "n_targets": 6,
+  "mean_error_input_pixels": 2.31,
+  "per_target": [
+    {
+      "center_index": 1,
+      "target": "1",
+      "error_input_pixels": 3.14,
+      "prediction_xy": [
+        300.62,
+        278.74
+      ],
+      "truth_xy": [
+        302.426,
+        281.308
+      ]
+    },
+    {
+      "center_index": 2,
+      "target": "4",
+      "error_input_pixels": 2.53,
+      "prediction_xy": [
+        480.77,
+        282.74
+      ],
+      "truth_xy": [
+        479.588,
+        284.989
+      ]
+    },
+    {
+      "center_index": 3,
+      "target": "5",
+      "error_input_pixels": 1.57,
+      "prediction_xy": [
+        447.25,
+        416.97
+      ],
+      "truth_xy": [
+        447.514,
+        415.419
+      ]
+    },
+    {
+      "center_index": 4,
+      "target": "2",
+      "error_input_pixels": 1.54,
+      "prediction_xy": [
+        299.13,
+        429.52
+      ],
+      "truth_xy": [
+        300.664,
+        429.356
+      ]
+    },
+    {
+      "center_index": 5,
+      "target": "3",
+      "error_input_pixels": 3.23,
+      "prediction_xy": [
+        305.44,
+        561.91
+      ],
+      "truth_xy": [
+        306.883,
+        564.797
+      ]
+    },
+    {
+      "center_index": 6,
+      "target": "6",
+      "error_input_pixels": 1.85,
+      "prediction_xy": [
+        475.72,
+        577.01
+      ],
+      "truth_xy": [
+        476.219,
+        575.224
+      ]
+    }
+  ],
+  "warning": "Errors are measured ON THE TRAINING PHOTO, not an unseen photo."
+}

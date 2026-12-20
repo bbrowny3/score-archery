@@ -450,16 +450,16 @@ private fun TargetThumbnail(targetType: TargetType) {
                 val spotR = r * 0.28f
                 val dy = r * 0.62f
                 drawCircle(color = ColorBlue, radius = spotR, center = Offset(cx, cy - dy))
-                drawCircle(color = ColorRed, radius = spotR * 0.66f, center = Offset(cx, cy - dy))
-                drawCircle(color = ColorGold, radius = spotR * 0.33f, center = Offset(cx, cy - dy))
+                drawCircle(color = ColorRed, radius = spotR * 0.80f, center = Offset(cx, cy - dy))
+                drawCircle(color = ColorGold, radius = spotR * 0.40f, center = Offset(cx, cy - dy))
 
                 drawCircle(color = ColorBlue, radius = spotR, center = Offset(cx, cy))
-                drawCircle(color = ColorRed, radius = spotR * 0.66f, center = Offset(cx, cy))
-                drawCircle(color = ColorGold, radius = spotR * 0.33f, center = Offset(cx, cy))
+                drawCircle(color = ColorRed, radius = spotR * 0.80f, center = Offset(cx, cy))
+                drawCircle(color = ColorGold, radius = spotR * 0.40f, center = Offset(cx, cy))
 
                 drawCircle(color = ColorBlue, radius = spotR, center = Offset(cx, cy + dy))
-                drawCircle(color = ColorRed, radius = spotR * 0.66f, center = Offset(cx, cy + dy))
-                drawCircle(color = ColorGold, radius = spotR * 0.33f, center = Offset(cx, cy + dy))
+                drawCircle(color = ColorRed, radius = spotR * 0.80f, center = Offset(cx, cy + dy))
+                drawCircle(color = ColorGold, radius = spotR * 0.40f, center = Offset(cx, cy + dy))
             }
             TargetType.WA_FIELD -> {
                 drawCircle(color = ColorBlack, radius = r)
