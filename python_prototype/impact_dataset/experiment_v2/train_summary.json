@@ -1,6 +1,0 @@
-{
-  "labeled_photos": 5,
-  "labeled_targets": 17,
-  "training_loss_final": 6.283542605007396,
-  "note": "Training loss is not a validation metric."
-}
