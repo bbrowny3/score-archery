@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Ignore large media/models/python build files
+*.zip
+*.pth
+*.jpg
+*.png
+__pycache__/
+python_prototype2/

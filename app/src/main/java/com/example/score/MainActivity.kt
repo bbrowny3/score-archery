@@ -108,8 +108,8 @@ fun ArcheryAppNavigation(
                                 onUpdated = { firstRoundId ->
                                     scoringViewModel.editingSession = null
                                     scoringViewModel.loadRound(firstRoundId) {
-                                        navController.navigate("scoring") {
-                                            popUpTo("history")
+                                        navController.navigate("history") {
+                                            popUpTo("history") { inclusive = true }
                                         }
                                     }
                                 }
