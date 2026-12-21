@@ -14,10 +14,11 @@
 .cxx
 local.properties
 
-# Ignore large media/models/python build files
+# Ignore python prototype directories and media
 *.zip
 *.pth
 *.jpg
 *.png
 __pycache__/
+python_prototype/
 python_prototype2/
