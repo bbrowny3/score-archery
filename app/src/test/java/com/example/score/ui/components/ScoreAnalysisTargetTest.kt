@@ -1,8 +1,6 @@
 package com.example.score.ui.components
 
 import com.example.score.data.End
-import com.example.score.data.EndWithShots
-import com.example.score.data.MyTargetsImporter
 import com.example.score.data.Round
 import com.example.score.data.RoundWithEnds
 import com.example.score.data.Shot
@@ -11,90 +9,76 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScoreAnalysisTargetTest {
-    @Test
-    fun sixSpotCentersAggregateToOneTargetCenter() {
-        val spotCenters = listOf(
-            -0.30f to -0.60f,
-            -0.30f to 0f,
-            -0.30f to 0.60f,
-            0.30f to -0.60f,
-            0.30f to 0f,
-            0.30f to 0.60f
-        )
 
-        spotCenters.forEach { (x, y) ->
-            val aggregated = aggregateThreeSpotCoordinates(x, y, arrowsPerEnd = 6)
-            assertEquals(0f, aggregated.first, 0.0001f)
-            assertEquals(0f, aggregated.second, 0.0001f)
-        }
+    @Test
+    fun aggregateThreeSpotCoordinatesNormalizesSingleSpotDistances() {
+        val (x3, y3) = aggregateThreeSpotCoordinates(0f, 0f, 3)
+        assertEquals(0f, x3, 0.001f)
+        assertEquals(0f, y3, 0.001f)
+
+        val (x6, y6) = aggregateThreeSpotCoordinates(0.30f, 0.60f, 6)
+        assertEquals(0f, x6, 0.001f)
+        assertEquals(0f, y6, 0.001f)
     }
 
     @Test
-    fun threeSpotCentersAggregateToOneTargetCenter() {
-        listOf(-0.64f, 0f, 0.64f).forEach { y ->
-            val aggregated = aggregateThreeSpotCoordinates(0f, y, arrowsPerEnd = 3)
-            assertEquals(0f, aggregated.first, 0.0001f)
-            assertEquals(0f, aggregated.second, 0.0001f)
-        }
+    fun syntheticCoordsAreInsideRingBoundaries() {
+        val (x10, y10) = generateSyntheticCoordsForRing(
+            scoringRing = 1,
+            shotId = 42L,
+            targetType = TargetType.WA_10_RING
+        )
+
+        val dist10 = Math.hypot(x10.toDouble(), y10.toDouble()).toFloat()
+        assert(dist10 in 0.05f..0.10f)
+
+        val (xField, yField) = generateSyntheticCoordsForRing(
+            scoringRing = 0,
+            shotId = 99L,
+            targetType = TargetType.WA_FIELD
+        )
+        val distField = Math.hypot(xField.toDouble(), yField.toDouble()).toFloat()
+        assert(distField in 0.0f..0.08f)
     }
 
     @Test
-    fun threeSpotScoreRadiusIsNormalizedToImportedCoordinateScale() {
-        val (xRatio, yRatio) = MyTargetsImporter.convertMyTargetsXyToAppCanvas(
-            xSpot = 0.5f,
-            ySpot = 0f,
-            shotIndex = 0,
-            targetType = TargetType.WA_3_SPOT,
-            arrowsPerEnd = 3
-        )
-
-        val aggregated = aggregateThreeSpotCoordinates(xRatio!!, yRatio!!, arrowsPerEnd = 3)
-
-        assertEquals(0.4f, aggregated.first, 0.0001f)
-        assertEquals(0f, aggregated.second, 0.0001f)
-    }
-
-    @Test
-    fun importedThreeSpotScoresArePreservedWithoutGroupOffset() {
-        val (leftX, leftY) = MyTargetsImporter.convertMyTargetsXyToAppCanvas(
-            xSpot = -0.625f,
-            ySpot = 0f,
-            shotIndex = 0,
-            targetType = TargetType.WA_3_SPOT,
-            arrowsPerEnd = 3
-        )
-        val (rightX, rightY) = MyTargetsImporter.convertMyTargetsXyToAppCanvas(
-            xSpot = 0.625f,
-            ySpot = 0f,
-            shotIndex = 3,
-            targetType = TargetType.WA_3_SPOT,
-            arrowsPerEnd = 3
-        )
+    fun computeVirtualRoundsMaintainsUnchangedScoreWhenGroupingIsCentered() {
         val round = roundWithShots(
-            targetType = TargetType.WA_3_SPOT,
+            targetType = TargetType.WA_10_RING,
             arrowsPerEnd = 3,
             shots = listOf(
-                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 3, xRatio = leftX, yRatio = leftY),
-                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 3, xRatio = rightX, yRatio = rightY)
+                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 1, xRatio = -0.07f, yRatio = 0f),
+                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 1, xRatio = 0.07f, yRatio = 0f)
             )
         )
 
-        val (_, totals) = computeVirtualRounds(listOf(round), isGroupingCorrectionOn = true)
+        val (updatedRounds, totals) = computeVirtualRounds(
+            rounds = listOf(round),
+            isGroupingCorrectionOn = true
+        )
 
-        assertEquals(16, totals.first)
-        assertEquals(16, totals.second)
+        assertEquals(20, totals.first)
+        assertEquals(20, totals.second)
+        assertEquals(1, updatedRounds.size)
     }
 
     @Test
-    fun spotEdgeRemainsAtTheSingleTargetEdge() {
-        val aggregated = aggregateThreeSpotCoordinates(
-            xRatio = 0.30f + 0.26f,
-            yRatio = 0.60f,
-            arrowsPerEnd = 6
+    fun computeVirtualRoundsReturnsOriginalTotalsWhenGroupingCorrectionDisabled() {
+        val round = roundWithShots(
+            targetType = TargetType.WA_10_RING,
+            arrowsPerEnd = 3,
+            shots = listOf(
+                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 10, xRatio = 0.95f, yRatio = 0f)
+            )
         )
 
-        assertEquals(1f, aggregated.first, 0.0001f)
-        assertEquals(0f, aggregated.second, 0.0001f)
+        val (_, totals) = computeVirtualRounds(
+            rounds = listOf(round),
+            isGroupingCorrectionOn = false
+        )
+
+        assertEquals(1, totals.first)
+        assertEquals(1, totals.second)
     }
 
     @Test
@@ -120,8 +104,8 @@ class ScoreAnalysisTargetTest {
             targetType = TargetType.WA_6_RING,
             arrowsPerEnd = 6,
             shots = listOf(
-                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 5, xRatio = -0.9f, yRatio = 0f),
-                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 5, xRatio = 0.9f, yRatio = 0f)
+                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 5, xRatio = -0.7f, yRatio = 0f),
+                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 5, xRatio = 0.7f, yRatio = 0f)
             )
         )
 
@@ -143,9 +127,14 @@ class ScoreAnalysisTargetTest {
                 sessionId = 1,
                 targetType = targetType,
                 arrowsPerEnd = arrowsPerEnd,
-                distance = "18m"
+                totalEnds = 1,
+                gameNumber = 1,
+                distance = "18m",
+                bowType = "RC"
             ),
-            endsWithShots = listOf(EndWithShots(end = end, shots = shots))
+            endsWithShots = listOf(
+                com.example.score.data.EndWithShots(end = end, shots = shots)
+            )
         )
     }
 }

@@ -111,3 +111,76 @@
 | **P3** | **入力ミスの修正・削除 (Edit/Delete)** | 過去のエンドやショットの点数を後から修正・4倍ズームルーペ | **実装完了 ✅** |
 | **P4** | **スコア解析・グルーピング補正 (Analysis)** | 矢どころ重ね合わせ、中心オフセット補正、仮想スコア計算 | **実装完了 ✅** |
 | **P5** | **CSV / MyTargets インポート (Export/Import)** | 記録したスコアの外部シェア、MyTargets ZIP完全互換インポート | **実装完了 ✅** |
+
+---
+
+## 4. コード品質・パフォーマンス向上のためのリファクタリング提案
+
+現在の機能を100%維持しながら、アプリの**応答性・保守性・安全性をさらに高めるためのリファクタリング候補**の精査結果です：
+
+### 🗄️ 1. データベース構造 ＆ DAOクエリの最適化 (Database & Queries)
+1. **Roomエンティティへのインデックス（Index）明示的追加**:
+   * **現状**: `rounds.sessionId` や `ends.roundId` や `shots.endId` に `@Entity(indices = [...])` が未設定。
+   * **提案**: 外部キー（Foreign Key）対象カラムにインデックスを設定することで、データ件数が増えた際のリレーション結合検索（JOIN query）を高速化します。
+2. **外部キーのカスケード削除（`onDelete = ForeignKey.CASCADE`）化**:
+   * **現状**: セッション削除時に `deleteSession` で親テーブルのみ削除。
+   * **提案**: `@ForeignKey(onDelete = CASCADE)` を設定することで、親セッション削除時に関連するRound/End/ShotデータがDB層で自動削除され、孤立（迷子）データの発生を根本防止できます。
+3. **履歴一覧用軽量DTO（`SessionSummaryDto`）の導入**:
+   * **現状**: `getAllSessionsWithRoundsAndEnds()` は全セッション・全ショットの全データを一括取得。
+   * **提案**: 履歴画面の一覧表示に必要な項目（`sessionId`, `title`, `dateMillis`, `totalScore` など）のみを抽出する軽量DTOクエリを作成することで、メモリ消費量を大幅に削減し一覧表示の応答性を向上させます。
+
+### 🏗️ 2. アーキテクチャ ＆ クラス設計の整理 (Architecture & SRP)
+1. **`ScoringViewModel` の責務分離 (Usecase層の導入)**:
+   * **現状**: ViewModelがスコア入力、セッション永続化、CSV/ZIPインポート・エクスポート、設定保持など多くの責務を兼務。
+   * **提案**: データ変換・ファイルインポート処理を独立した `ImportExportUseCase` や `SessionRepository` へ分離することで、ViewModelを軽量化し、コードの可読性と単体テスト容易性（Testability）を向上させます。
+2. **`ScoringScreen` のサブコンポーネント分割**:
+   * **現状**: `ScoringScreen.kt` 内にヘッダー、ショットバッジ、下部ナビゲーションなどのUIロジックが集約。
+   * **提案**: 小さな関心事ごとに別コンポーネント（`ScoringHeader`, `EndNavigationControl` 等）へ切り出し、コードの可読性を改善します。
+
+### ⚡ 3. UI描画・再描画パフォーマンスの最適化 (Compose Performance)
+1. **`TargetCanvas` の描画オブジェクト生成（Allocation）最適化**:
+   * **現状**: `Canvas` 内の `DrawScope` で `Path()` や `TextMeasurer` を描画のたびに生成。
+   * **提案**: `remember` や事前計算されたオブジェクトを再利用することで、描画ループ内のオブジェクト生成（Allocation）を抑え、GC（ガベージコレクション）による微小なカクつき（Frame Drop）を防止します。
+2. **`derivedStateOf` による不要な再描画（Recomposition）の抑制**:
+   * **現状**: `ScoreboardScreen` で全ショットの合計スコアやHits数の計算がState変更ごとに直接実行。
+   * **提案**: 集計ロジックを `remember(activeRounds) { derivedStateOf { ... } }` で包むことで、無駄な再描画（Recomposition）を抑制しスワイプ時のUI応答性を極限まで高めます。
+3. **`HorizontalPager` の一意キー（`key`）設定**:
+   * **提案**: `HorizontalPager(key = { page -> sortedSessions[page].session.id })` を指定することで、データ更新時やスワイプ時のページアニメーションの再利用を最適化します。
+
+### 🧪 4. ロジックのドメイン独立化 ＆ 単体テストの拡充 (Domain Logic & Unit Tests)
+1. **スコア計算・リング判定ロジックのドメイン層抽出**:
+   * **提案**: `calculateScoreAndCoords` や `calculateScoreText` などのスコア判定計算を UI ファイルから独立した `ScoringPolicy` オブジェクトへ抽出し、Androidフレームワークに依存せず純粋なKotlinコードとして高度な単体テスト（Unit Test）を書ける構造にします。
+
+---
+
+## 5. Google Play ストア公開 ＆ パッケージング手順 (AAB / APK)
+
+Google Play ストアへのアプリ公開、および直接共有用のリリース手順です。
+
+### 📦 ステップ 1: リリース用署名鍵 (Keystore) の作成
+* **目的**: アプリの改ざん防止と今後のアップデート保証のためのデジタル署名鍵（`.jks`）を作成します。
+* **手順**:
+  1. Android Studio のメニューから `Build` ➔ `Generate Signed Bundle / APK...` を選択。
+  2. `Android App Bundle` を選択して `Next`。
+  3. `Key store path` の「Create new...」から、署名鍵ファイル（例: `release.keystore`）とパスワード・エイリアス名を指定して作成。
+  * ⚠️ **注意**: 署名鍵ファイル（`.jks`）とパスワードを紛失するとストア上のアプリを二度と更新できなくなるため、必ず安全な場所へバックアップしてください。
+
+### ⚙️ ステップ 2: `build.gradle.kts` でのリリースビルド設定 (R8最適化)
+* **目的**: コードの自動縮小・難読化・未使用リソースの自動削除（R8）を設定します。
+* **設定内容 (`app/build.gradle.kts`)**:
+  * `release` ビルドタイプで `isMinifyEnabled = true` および `isShrinkResources = true` を有効化。
+  * 保護ルールファイル `proguard-rules.pro` を参照し、Roomエンティティ等のモデル構造を保持。
+
+### 🚀 ステップ 3: パッケージ (AAB / APK) の自動生成
+用途に応じてルート直下のバッチファイルをダブルクリックするだけで、全自動でパッケージが生成されます：
+
+| バッチファイル名 | 生成物 | 主な用途 |
+| :--- | :--- | :--- |
+| **`build_release_aab.bat`** | **`Score_release_YYYYMMDD.aab`** | **Google Play ストア公式提出用**（App Bundle規格） |
+| **`build_release_apk.bat`** | **`Score_release_APK_YYYYMMDD.apk`** | R8コード縮小適用済みのリリース用直接配布APK |
+| **`build_debug_apk.bat`** | **`Score_debug_APK_YYYYMMDD.apk`** | 高速デバッグ用直接配布APK（ご友人へのドライブ直接共有等） |
+
+### 🌐 ステップ 4: Google Play Console へのアップロード ＆ 審査提出
+1. **Google Play デベロッパーアカウント**: Google Play Console アカウント（初回登録料 $25）を開設。
+2. **ストア情報の登録**: アプリ名（「Score - アーチェリー スコア記録」）、説明文、スクリーンショット、プライバシーポリシーURLを入力。
+3. **`.aab` ファイルの提出**: `release_output/Score_release_YYYYMMDD.aab` を「製品版」（または「内部テスト」）トラックへアップロードし、審査へ提出。

@@ -1,0 +1,60 @@
+@echo off
+chcp 65001 > NUL
+setlocal enabledelayedexpansion
+
+echo ===================================================
+echo   Archery Score App - Release APK Build
+echo ===================================================
+echo.
+
+cd /d "%~dp0"
+
+echo [1/3] Cleaning previous build cache...
+call gradlew.bat clean
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo [ERROR] Gradle clean failed.
+    pause
+    exit /b %ERRORLEVEL%
+)
+
+echo.
+echo [2/3] Building Release APK (R8 Code Shrinking Enabled)...
+call gradlew.bat :app:assembleRelease --stacktrace
+if %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo [ERROR] Release APK build failed. Please check build logs above.
+    pause
+    exit /b %ERRORLEVEL%
+)
+
+set "APK_SRC=app\build\outputs\apk\release\app-release.apk"
+set "OUT_DIR=release_output"
+
+if not exist "%APK_SRC%" (
+    echo.
+    echo [ERROR] Generated Release APK not found at %APK_SRC%
+    pause
+    exit /b 1
+)
+
+if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+
+for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value') do set "dt=%%I"
+set "YYYY=%dt:~0,4%"
+set "MM=%dt:~4,2%"
+set "DD=%dt:~6,2%"
+set "APK_DST=%OUT_DIR%\Score_release_APK_%YYYY%%MM%%DD%.apk"
+
+copy /Y "%APK_SRC%" "%APK_DST%" > NUL
+
+echo.
+echo ===================================================
+echo   SUCCESS! Release APK created successfully.
+echo ===================================================
+echo Output File: %APK_DST%
+echo.
+echo Opening output directory...
+explorer "%OUT_DIR%"
+
+pause
