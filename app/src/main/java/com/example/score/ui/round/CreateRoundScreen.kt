@@ -113,6 +113,7 @@ fun CreateRoundScreen(
     var selectedTargetType by remember { mutableStateOf(defaultTargetType) }
     var arrowsPerEnd by remember { mutableIntStateOf(defaultArrows) }
     var endsInput by remember { mutableStateOf(defaultEnds.toString()) }
+    var gamesInput by remember { mutableStateOf(defaultGames.toString()) }
     var gameCount by remember { mutableIntStateOf(defaultGames) }
 
     val initialRoundTitles = remember(editing) {
@@ -163,7 +164,7 @@ fun CreateRoundScreen(
                     Button(
                         onClick = {
                             val ends = endsInput.toIntOrNull() ?: 6
-                            val games = gameCount
+                            val games = gamesInput.toIntOrNull()?.coerceIn(1, 10) ?: 1
 
                             if (editing == null) {
                                 prefs.edit()
@@ -173,7 +174,7 @@ fun CreateRoundScreen(
                                     .putString("targetType", selectedTargetType.name)
                                     .putInt("arrowsPerEnd", arrowsPerEnd)
                                     .putString("endsInput", endsInput)
-                                    .putString("gamesInput", gameCount.toString())
+                                    .putString("gamesInput", games.toString())
                                     .putString("bowType", selectedBowType)
                                     .apply()
                             }
@@ -438,8 +439,14 @@ fun CreateRoundScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                         OutlinedTextField(
-                            value = gameCount.toString(),
-                            onValueChange = { gameCount = it.toIntOrNull()?.coerceIn(1, 10) ?: 1 },
+                            value = gamesInput,
+                            onValueChange = { input ->
+                                gamesInput = input
+                                val parsed = input.toIntOrNull()
+                                if (parsed != null && parsed in 1..10) {
+                                    gameCount = parsed
+                                }
+                            },
                             label = { Text("ラウンド数") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,

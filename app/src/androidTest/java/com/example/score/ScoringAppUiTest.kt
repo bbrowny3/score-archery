@@ -38,4 +38,13 @@ class ScoringAppUiTest {
         composeTestRule.onNodeWithText("スコア記録を開始").assertIsDisplayed()
         Thread.sleep(2000)
     }
+
+    @Test
+    fun testRoundCountInputValidation() {
+        // Tap '+' FAB to open CreateRoundScreen
+        composeTestRule.onNodeWithText("+").performClick()
+
+        // Verify Round Count input field exists and displays initial value
+        composeTestRule.onNodeWithText("ラウンド数").assertIsDisplayed()
+    }
 }

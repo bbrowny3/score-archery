@@ -3,11 +3,17 @@ chcp 65001 > NUL
 setlocal enabledelayedexpansion
 
 echo ===================================================
-echo   Archery Score App - Release APK Build
+echo   Archery Score App - Release APK Build (with Git Tag)
 echo ===================================================
 echo.
 
 cd /d "%~dp0"
+
+echo [0/3] Fetching Git Version Tag...
+for /f "tokens=*" %%i in ('git describe --tags --always') do set "GIT_TAG=%%i"
+if "%GIT_TAG%"=="" set "GIT_TAG=v0.1.2"
+echo Detected Version: %GIT_TAG%
+echo.
 
 echo [1/3] Cleaning previous build cache...
 call gradlew.bat clean
@@ -44,7 +50,7 @@ for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value') do set "d
 set "YYYY=%dt:~0,4%"
 set "MM=%dt:~4,2%"
 set "DD=%dt:~6,2%"
-set "APK_DST=%OUT_DIR%\Score_release_APK_%YYYY%%MM%%DD%.apk"
+set "APK_DST=%OUT_DIR%\Score_release_%GIT_TAG%_%YYYY%%MM%%DD%.apk"
 
 copy /Y "%APK_SRC%" "%APK_DST%" > NUL
 
