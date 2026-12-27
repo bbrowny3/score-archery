@@ -1,13 +1,11 @@
 package com.example.score.data
 
-import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import androidx.room.Relation
 
-enum class TargetType(val displayName: String, val maxScore: Int) {
+enum class TargetType(val displayName: String, val maxRings: Int) {
     WA_10_RING("WA 10-Ring (122cm/80cm/60cm/40cm)", 10),
     WA_6_RING("WA 6-Ring (80cm/60cm)", 10),
     WA_3_SPOT("WA 3-Spot Vertical", 10),
@@ -59,7 +57,7 @@ data class Round(
 data class End(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val roundId: Long,
-    val endNumber: Int = 1
+    val endNumber: Int
 )
 
 @Entity(
@@ -77,8 +75,8 @@ data class End(
 data class Shot(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val endId: Long,
-    val shotNumber: Int = 1,
-    val scoringRing: Int = 0, // 0: X/10, 1: 10, 2: 9, 3: 8, ... -1: Miss
+    val shotNumber: Int,
+    val scoringRing: Int, // 0: X, 1: 10, 2: 9, 3: 8... -1: Miss
     val xRatio: Float? = null,
     val yRatio: Float? = null
 ) {
@@ -93,7 +91,8 @@ data class Shot(
 
 fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): Int {
     if (scoringRing == -1) return 0
-    val isCp18m = bowType == "CP" && distance == "18m"
+    val isIndoor = distance == "18m" || distance == "25m" || distance.contains("18") || distance.contains("25")
+    val isCp18m = bowType == "CP" && isIndoor
 
     return when (targetType) {
         TargetType.WA_FIELD -> {
@@ -139,7 +138,8 @@ fun calculateScoreValue(scoringRing: Int, targetType: TargetType, bowType: Strin
 
 fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String, distance: String): String {
     if (scoringRing == -1) return "M"
-    val isCp18m = bowType == "CP" && distance == "18m"
+    val isIndoor = distance == "18m" || distance == "25m" || distance.contains("18") || distance.contains("25")
+    val isCp18m = bowType == "CP" && isIndoor
 
     return when (targetType) {
         TargetType.WA_FIELD -> {
@@ -155,7 +155,7 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
         }
         TargetType.WA_6_RING, TargetType.WA_3_SPOT -> {
             when (scoringRing) {
-                0 -> if (isCp18m) "10" else "X"
+                0 -> if (isIndoor) "10" else "X"
                 1 -> if (isCp18m) "9" else "10"
                 2 -> "9"
                 3 -> "8"
@@ -166,7 +166,7 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
         }
         TargetType.WA_10_RING -> {
             when (scoringRing) {
-                0 -> if (isCp18m) "10" else "X"
+                0 -> if (isIndoor) "10" else "X"
                 1 -> if (isCp18m) "9" else "10"
                 2 -> "9"
                 3 -> "8"
@@ -183,28 +183,18 @@ fun calculateScoreText(scoringRing: Int, targetType: TargetType, bowType: String
     }
 }
 
-data class SessionWithRounds(
-    @Embedded val session: TrainingSession,
-    @Relation(
+data class EndWithShots(
+    @androidx.room.Embedded val end: End,
+    @androidx.room.Relation(
         parentColumn = "id",
-        entityColumn = "sessionId"
+        entityColumn = "endId"
     )
-    val rounds: List<Round>
-)
-
-data class SessionWithRoundsAndEnds(
-    @Embedded val session: TrainingSession,
-    @Relation(
-        entity = Round::class,
-        parentColumn = "id",
-        entityColumn = "sessionId"
-    )
-    val roundsWithEnds: List<RoundWithEnds>
+    val shots: List<Shot>
 )
 
 data class RoundWithEnds(
-    @Embedded val round: Round,
-    @Relation(
+    @androidx.room.Embedded val round: Round,
+    @androidx.room.Relation(
         entity = End::class,
         parentColumn = "id",
         entityColumn = "roundId"
@@ -212,23 +202,33 @@ data class RoundWithEnds(
     val endsWithShots: List<EndWithShots>
 )
 
-data class EndWithShots(
-    @Embedded val end: End,
-    @Relation(
+data class SessionWithRounds(
+    @androidx.room.Embedded val session: TrainingSession,
+    @androidx.room.Relation(
         parentColumn = "id",
-        entityColumn = "endId"
+        entityColumn = "sessionId"
     )
-    val shots: List<Shot>
+    val rounds: List<Round>
+)
+
+data class SessionWithRoundsAndEnds(
+    @androidx.room.Embedded val session: TrainingSession,
+    @androidx.room.Relation(
+        entity = Round::class,
+        parentColumn = "id",
+        entityColumn = "sessionId"
+    )
+    val roundsWithEnds: List<RoundWithEnds>
 )
 
 data class RoundWithSessionAndEnds(
-    @Embedded val round: Round,
-    @Relation(
+    @androidx.room.Embedded val round: Round,
+    @androidx.room.Relation(
         parentColumn = "sessionId",
         entityColumn = "id"
     )
     val session: TrainingSession,
-    @Relation(
+    @androidx.room.Relation(
         entity = End::class,
         parentColumn = "id",
         entityColumn = "roundId"
