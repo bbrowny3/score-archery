@@ -115,6 +115,27 @@ class ScoreAnalysisTargetTest {
         assertEquals(12, totals.second)
     }
 
+    @Test
+    fun groupingCorrectionComputesCorrectOffsetAndVirtualScore() {
+        // Asymmetric cluster of 3 shots away from center (at mean center x=0.45, y=0.35)
+        val round = roundWithShots(
+            targetType = TargetType.WA_10_RING,
+            arrowsPerEnd = 3,
+            shots = listOf(
+                Shot(id = 1, endId = 1, shotNumber = 1, scoringRing = 5, xRatio = 0.40f, yRatio = 0.30f),
+                Shot(id = 2, endId = 1, shotNumber = 2, scoringRing = 5, xRatio = 0.50f, yRatio = 0.40f),
+                Shot(id = 3, endId = 1, shotNumber = 3, scoringRing = 5, xRatio = 0.45f, yRatio = 0.35f)
+            )
+        )
+
+        // Original score = 6 + 6 + 6 = 18 pts
+        // When shifted by mean (-0.45, -0.35), shots land near center (10 pts each) -> 30 pts
+        val (_, totals) = computeVirtualRounds(listOf(round), isGroupingCorrectionOn = true)
+
+        assertEquals("Original total must be 18", 18, totals.first)
+        assertEquals("Virtual total after centering must be 30", 30, totals.second)
+    }
+
     private fun roundWithShots(
         targetType: TargetType,
         arrowsPerEnd: Int,
