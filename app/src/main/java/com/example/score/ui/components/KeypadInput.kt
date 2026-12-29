@@ -65,18 +65,19 @@ fun KeypadInput(
             ) {
                 if (isIndoor) {
                     ScoreButton("10", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(0) }
+                    ScoreButton("9", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(2) }
                 } else {
                     ScoreButton("X", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(0) }
                     ScoreButton("10", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(1) }
+                    ScoreButton("9", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(2) }
                 }
-                ScoreButton("9", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(2) }
-                ScoreButton("8", ColorRed, Color.White, Modifier.weight(1f)) { onScoreSelected(3) }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (isIndoor) {
+                    ScoreButton("8", ColorRed, Color.White, Modifier.weight(1f)) { onScoreSelected(3) }
                     ScoreButton("7", ColorRed, Color.White, Modifier.weight(1f)) { onScoreSelected(4) }
                     ScoreButton("6", ColorBlue, Color.White, Modifier.weight(1f)) { onScoreSelected(5) }
                     ScoreButton("M", Color(0xFF757575), Color.White, Modifier.weight(1f)) { onScoreSelected(-1) }
@@ -104,7 +105,6 @@ fun KeypadInput(
                 if (isIndoor) {
                     ScoreButton("10", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(0) }
                     ScoreButton("9", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(2) }
-                    ScoreButton("8", ColorRed, Color.White, Modifier.weight(1f)) { onScoreSelected(3) }
                 } else {
                     ScoreButton("X", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(0) }
                     ScoreButton("10", ColorGold, Color.Black, Modifier.weight(1f)) { onScoreSelected(1) }
