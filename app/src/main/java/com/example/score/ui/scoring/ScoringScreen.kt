@@ -180,7 +180,7 @@ fun ScoringScreen(
                                 isSelected = isSelected,
                                 onClick = {
                                     if (shot != null) {
-                                        viewModel.selectShotToEdit(shot)
+                                        viewModel.selectShotToEdit(shot.id)
                                     }
                                 }
                             )
@@ -279,7 +279,13 @@ fun ScoringScreen(
 
                 Button(
                     onClick = {
-                        viewModel.nextEnd(onFinishSession = onOpenScoreboard)
+                        if (!isLastEnd) {
+                            viewModel.nextEnd()
+                        } else if (!isLastGame) {
+                            viewModel.nextGame()
+                        } else {
+                            onOpenScoreboard()
+                        }
                     }
                 ) {
                     val nextButtonText = when {

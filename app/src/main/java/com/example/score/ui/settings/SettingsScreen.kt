@@ -72,6 +72,7 @@ fun SettingsScreen(
     val bbMarkColor by viewModel.bbMarkColor.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val isImporting by viewModel.isImporting.collectAsState()
+    val importingMessage by viewModel.importingMessage.collectAsState()
     val pendingCsvContent by viewModel.pendingExportCsvContent.collectAsState()
     val context = LocalContext.current
 
@@ -346,7 +347,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("MyTargetsのデータを解析・インポートしています。\nしばらくお待ちください...")
+                    Text(importingMessage)
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             },

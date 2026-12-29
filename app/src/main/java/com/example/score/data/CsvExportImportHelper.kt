@@ -1,5 +1,6 @@
 package com.example.score.data
 
+import androidx.room.withTransaction
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -84,6 +85,12 @@ object CsvExportImportHelper {
             "\"" + value.replace("\"", "\"\"") + "\""
         } else {
             value
+        }
+    }
+
+    suspend fun importCsvWithTransaction(inputStream: InputStream, database: AppDatabase, scoreDao: ScoreDao): Int {
+        return database.withTransaction {
+            importCsvFromStream(inputStream, scoreDao)
         }
     }
 

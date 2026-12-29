@@ -3,34 +3,31 @@ package com.example.score.ui.scoring
 import android.app.Application
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.withTransaction
 import com.example.score.data.AppDatabase
 import com.example.score.data.CsvExportImportHelper
 import com.example.score.data.End
 import com.example.score.data.MyTargetsImporter
 import com.example.score.data.Round
 import com.example.score.data.RoundWithEnds
-import com.example.score.data.RoundWithSessionAndEnds
-import com.example.score.data.SessionWithRounds
 import com.example.score.data.SessionWithRoundsAndEnds
 import com.example.score.data.Shot
 import com.example.score.data.TargetType
 import com.example.score.data.TrainingSession
 import com.example.score.ui.components.BowTypeMarkPalette
+import com.example.score.ui.util.UiEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 enum class InputMode {
     TARGET_CANVAS,
@@ -41,6 +38,15 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
 
     private val scoreDao = AppDatabase.getInstance(application).scoreDao()
     private val prefs = application.getSharedPreferences("score_app_prefs", Context.MODE_PRIVATE)
+
+    private val _uiEvent = MutableSharedFlow<UiEvent>()
+    val uiEvent: SharedFlow<UiEvent> = _uiEvent.asSharedFlow()
+
+    fun emitUiEvent(event: UiEvent) {
+        viewModelScope.launch {
+            _uiEvent.emit(event)
+        }
+    }
 
     private val _fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))
     val fontScale: StateFlow<Float> = _fontScale.asStateFlow()
@@ -83,63 +89,11 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         _statusMessage.value = null
     }
 
-    fun debugImportZipOnEmulator(context: Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val file = File(context.getExternalFilesDir(null), "MyTargets_backup.zip")
-            Log.d("DEBUG_ZIP_IMPORT", "ZIP file: ${file.absolutePath}, exists: ${file.exists()}, size: ${file.length()}")
-            if (file.exists()) {
-                try {
-                    scoreDao.deleteAllSessions()
-                    val uri = Uri.fromFile(file)
-                    val database = AppDatabase.getInstance(context)
-                    val result = database.withTransaction {
-                        MyTargetsImporter.importFromUri(context, uri, scoreDao)
-                    }
-                    Log.d("DEBUG_ZIP_IMPORT", "ZIP IMPORT SUCCESS! Count: ${result.count}")
-                } catch (e: Exception) {
-                    Log.e("DEBUG_ZIP_IMPORT", "ZIP IMPORT FAILED: ${e.message}", e)
-                    e.printStackTrace()
-                }
-            }
-        }
-    }
-
-    fun debugImportCsvOnEmulator(context: Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val file = File(context.getExternalFilesDir(null), "MyTargets_converted_for_Score.csv")
-            Log.d("DEBUG_CSV_IMPORT", "CSV file: ${file.absolutePath}, exists: ${file.exists()}, size: ${file.length()}")
-            if (file.exists()) {
-                try {
-                    scoreDao.deleteAllSessions()
-                    val database = AppDatabase.getInstance(context)
-                    val count = database.withTransaction {
-                        file.inputStream().use { inputStream ->
-                            CsvExportImportHelper.importCsvFromStream(inputStream, scoreDao)
-                        }
-                    }
-                    Log.d("DEBUG_CSV_IMPORT", "CSV IMPORT SUCCESS! Count: $count")
-                } catch (e: Exception) {
-                    Log.e("DEBUG_CSV_IMPORT", "CSV IMPORT FAILED: ${e.message}", e)
-                }
-            }
-        }
-    }
-
-    fun exportDataToUri(uri: Uri, context: Context) {
-        viewModelScope.launch {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    CsvExportImportHelper.exportCsvToStream(outputStream, scoreDao)
-                }
-                _statusMessage.value = "データをCSVファイルに正常にエクスポート（保存）しました"
-            } catch (e: Exception) {
-                _statusMessage.value = "エクスポートに失敗しました: ${e.localizedMessage}"
-            }
-        }
-    }
-
     private val _isImporting = MutableStateFlow(false)
     val isImporting: StateFlow<Boolean> = _isImporting.asStateFlow()
+
+    private val _importingMessage = MutableStateFlow("データを解析・インポートしています。\nしばらくお待ちください...")
+    val importingMessage: StateFlow<String> = _importingMessage.asStateFlow()
 
     private val _pendingExportCsvContent = MutableStateFlow<String?>(null)
     val pendingExportCsvContent: StateFlow<String?> = _pendingExportCsvContent.asStateFlow()
@@ -148,94 +102,25 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         _pendingExportCsvContent.value = null
     }
 
-    private fun isCsvUri(context: Context, uri: Uri): Boolean {
-        val uriStr = uri.toString().lowercase()
-        if (uriStr.endsWith(".zip") || uriStr.endsWith(".db") || uriStr.endsWith(".sqlite")) return false
-        if (uriStr.endsWith(".csv")) return true
+    var editingSession: SessionWithRoundsAndEnds? = null
 
-        try {
-            val cursor = context.contentResolver.query(uri, null, null, null, null)
-            cursor?.use {
-                if (it.moveToFirst()) {
-                    val nameIdx = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (nameIdx >= 0) {
-                        val displayName = it.getString(nameIdx)?.lowercase() ?: ""
-                        if (displayName.endsWith(".csv")) return true
-                        if (displayName.endsWith(".zip") || displayName.endsWith(".db") || displayName.endsWith(".sqlite")) return false
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-
-        val mimeType = try {
-            context.contentResolver.getType(uri)?.lowercase()
-        } catch (_: Exception) {
-            null
-        }
-        if (mimeType != null) {
-            if (mimeType.contains("csv") || mimeType.contains("text/plain")) return true
-            if (mimeType.contains("zip") || mimeType.contains("sqlite") || mimeType.contains("octet-stream")) return false
-        }
-
-        return false
-    }
-
-    fun importDataFromUri(uri: Uri, context: Context) {
-        viewModelScope.launch {
-            _isImporting.value = true
-            try {
-                val isCsv = isCsvUri(context, uri)
-                val count = if (isCsv) {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        val database = AppDatabase.getInstance(context)
-                        database.withTransaction {
-                            CsvExportImportHelper.importCsvFromStream(stream, scoreDao)
-                        }
-                    } ?: 0
-                } else {
-                    val result = MyTargetsImporter.importFromUri(context, uri, scoreDao)
-                    if (result.csvContent != null) {
-                        _pendingExportCsvContent.value = result.csvContent
-                    }
-                    result.count
-                }
-                _statusMessage.value = "${count}件のショットデータを正常にインポート（読み込み）しました"
-            } catch (e: Exception) {
-                e.printStackTrace()
-                val err = e.localizedMessage ?: e.toString()
-                _statusMessage.value = "インポートに失敗しました: $err"
-            } finally {
-                _isImporting.value = false
-            }
-        }
-    }
-
-    fun savePendingCsvToUri(uri: Uri, context: Context) {
-        val content = _pendingExportCsvContent.value ?: return
-        viewModelScope.launch {
-            try {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(content.toByteArray(Charsets.UTF_8))
-                }
-                _statusMessage.value = "変換後のCSVファイルを指定先に保存しました"
-            } catch (e: Exception) {
-                _statusMessage.value = "CSV保存に失敗しました: ${e.localizedMessage}"
-            } finally {
-                _pendingExportCsvContent.value = null
-            }
-        }
-    }
-
-    private val _currentRoundId = MutableStateFlow<Long?>(null)
+    private val _sessionsWithRoundsAndEnds = MutableStateFlow<List<SessionWithRoundsAndEnds>>(emptyList())
+    val sessionsWithRoundsAndEnds: StateFlow<List<SessionWithRoundsAndEnds>> = _sessionsWithRoundsAndEnds.asStateFlow()
 
     private val _roundWithEnds = MutableStateFlow<RoundWithEnds?>(null)
     val roundWithEnds: StateFlow<RoundWithEnds?> = _roundWithEnds.asStateFlow()
 
-    private val _currentSession = MutableStateFlow<TrainingSession?>(null)
-    val currentSession: StateFlow<TrainingSession?> = _currentSession.asStateFlow()
-
     private val _sessionWithAllRounds = MutableStateFlow<List<RoundWithEnds>>(emptyList())
     val sessionWithAllRounds: StateFlow<List<RoundWithEnds>> = _sessionWithAllRounds.asStateFlow()
+
+    private val _sessionRounds = MutableStateFlow<List<Round>>(emptyList())
+    val sessionRounds: StateFlow<List<Round>> = _sessionRounds.asStateFlow()
+
+    private val _currentGameIndex = MutableStateFlow(0)
+    val currentGameIndex: StateFlow<Int> = _currentGameIndex.asStateFlow()
+
+    private val _currentSession = MutableStateFlow<TrainingSession?>(null)
+    val currentSession: StateFlow<TrainingSession?> = _currentSession.asStateFlow()
 
     private val _currentEndIndex = MutableStateFlow(0)
     val currentEndIndex: StateFlow<Int> = _currentEndIndex.asStateFlow()
@@ -246,86 +131,27 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
     private val _editingShotId = MutableStateFlow<Long?>(null)
     val editingShotId: StateFlow<Long?> = _editingShotId.asStateFlow()
 
-    private val _sessionRounds = MutableStateFlow<List<Round>>(emptyList())
-    val sessionRounds: StateFlow<List<Round>> = _sessionRounds.asStateFlow()
-
-    private val _currentGameIndex = MutableStateFlow(0)
-    val currentGameIndex: StateFlow<Int> = _currentGameIndex.asStateFlow()
-
-    private val _sessionsWithRounds = MutableStateFlow<List<SessionWithRounds>>(emptyList())
-    val sessionsWithRounds: StateFlow<List<SessionWithRounds>> = _sessionsWithRounds.asStateFlow()
-
-    private val _sessionsWithRoundsAndEnds = MutableStateFlow<List<SessionWithRoundsAndEnds>>(emptyList())
-    val sessionsWithRoundsAndEnds: StateFlow<List<SessionWithRoundsAndEnds>> = _sessionsWithRoundsAndEnds.asStateFlow()
-
-    private val _roundsWithSessionAndEnds = MutableStateFlow<List<RoundWithSessionAndEnds>>(emptyList())
-    val roundsWithSessionAndEnds: StateFlow<List<RoundWithSessionAndEnds>> = _roundsWithSessionAndEnds.asStateFlow()
-
-    private var observeRoundJob: Job? = null
+    private var loadRoundJob: Job? = null
     private var observeSessionJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            scoreDao.getAllSessionsWithRounds().collect { list ->
-                _sessionsWithRounds.value = list
-            }
-        }
         viewModelScope.launch {
             scoreDao.getAllSessionsWithRoundsAndEnds().collect { list ->
                 _sessionsWithRoundsAndEnds.value = list
             }
         }
-        viewModelScope.launch {
-            scoreDao.getAllRoundsWithSessionAndEnds().collect { list ->
-                _roundsWithSessionAndEnds.value = list
-            }
-        }
     }
 
-    fun selectShotToEdit(shot: Shot) {
-        _editingShotId.value = shot.id
-    }
-
-    fun cancelEdit() {
-        _editingShotId.value = null
-    }
-
-    var editingSession: SessionWithRoundsAndEnds? = null
-
-    fun updateTrainingSession(
-        sessionId: Long,
-        title: String,
-        dateMillis: Long,
-        distance: String,
-        targetType: TargetType,
-        arrowsPerEnd: Int,
-        totalEnds: Int,
-        gameCount: Int,
-        bowType: String = "RC",
-        roundTitles: List<String> = emptyList(),
-        onUpdated: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            scoreDao.updateSessionFields(sessionId, title, dateMillis)
-
-            val existingRounds = scoreDao.getRoundsForSessionSync(sessionId)
-            if (existingRounds.isNotEmpty()) {
-                for (r in existingRounds) {
-                    scoreDao.updateRoundFields(
-                        roundId = r.id,
-                        distance = distance,
-                        bowType = bowType,
-                        targetType = targetType,
-                        arrowsPerEnd = arrowsPerEnd,
-                        totalEnds = totalEnds
-                    )
-                }
-                val firstRoundId = existingRounds.first().id
-                observeRound(firstRoundId) {
-                    onUpdated(firstRoundId)
-                }
+    fun debugImportZipOnEmulator(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val file = File(context.getExternalFilesDir(null), "MyTargets_backup.zip")
+            if (file.exists()) {
+                val result = MyTargetsImporter.importFromUri(context, Uri.fromFile(file), scoreDao)
+                _statusMessage.value = "デバッグインポート完了: ${result.count}件のショット"
+                emitUiEvent(UiEvent.ShowToast("デバッグインポート完了: ${result.count}件のショット"))
             } else {
-                createTrainingSession(title, dateMillis, distance, targetType, arrowsPerEnd, totalEnds, gameCount, bowType, roundTitles, onUpdated)
+                _statusMessage.value = "ファイルなし: ${file.absolutePath}"
+                emitUiEvent(UiEvent.ShowToast("ファイルなし: ${file.absolutePath}"))
             }
         }
     }
@@ -338,65 +164,103 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         arrowsPerEnd: Int,
         totalEnds: Int,
         gameCount: Int,
-        bowType: String = "RC",
+        bowType: String,
         roundTitles: List<String> = emptyList(),
         onCreated: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
-            val sessionId = scoreDao.insertSession(
-                TrainingSession(
-                    title = title,
-                    dateMillis = dateMillis
-                )
+            val session = TrainingSession(
+                title = title.ifBlank { "練習記録" },
+                dateMillis = dateMillis
             )
+            val sessionId = scoreDao.insertSession(session)
+            var firstRoundId: Long? = null
 
-            for (gameNum in 1..gameCount) {
-                val roundId = scoreDao.insertRound(
-                    Round(
-                        sessionId = sessionId,
-                        distance = distance,
-                        bowType = bowType,
-                        targetType = targetType,
-                        arrowsPerEnd = arrowsPerEnd,
-                        totalEnds = totalEnds,
-                        gameNumber = gameNum
-                    )
+            for (i in 1..gameCount) {
+                val round = Round(
+                    sessionId = sessionId,
+                    targetType = targetType,
+                    arrowsPerEnd = arrowsPerEnd,
+                    totalEnds = totalEnds,
+                    gameNumber = i,
+                    distance = distance,
+                    bowType = bowType
                 )
-                for (endNum in 1..totalEnds) {
-                    scoreDao.insertEnd(End(roundId = roundId, endNumber = endNum))
+                val roundId = scoreDao.insertRound(round)
+                if (i == 1) firstRoundId = roundId
+
+                for (e in 1..totalEnds) {
+                    scoreDao.insertEnd(End(roundId = roundId, endNumber = e))
                 }
             }
 
-            val sessionRoundsList = scoreDao.getRoundsForSessionSync(sessionId)
-            _sessionRounds.value = sessionRoundsList
-            _currentGameIndex.value = 0
-
-            val firstRoundId = sessionRoundsList.firstOrNull()?.id ?: 0L
-            _currentRoundId.value = firstRoundId
-            _currentEndIndex.value = 0
-            observeRound(firstRoundId) {
+            if (firstRoundId != null) {
                 onCreated(firstRoundId)
             }
         }
     }
 
-    fun loadRound(roundId: Long, onLoaded: () -> Unit = {}) {
-        _currentRoundId.value = roundId
+    fun updateTrainingSession(
+        sessionId: Long,
+        title: String,
+        dateMillis: Long,
+        distance: String,
+        targetType: TargetType,
+        arrowsPerEnd: Int,
+        totalEnds: Int,
+        gameCount: Int,
+        bowType: String,
+        roundTitles: List<String> = emptyList(),
+        onUpdated: (Long) -> Unit = {}
+    ) {
         viewModelScope.launch {
-            val data = scoreDao.getRoundWithEndsSync(roundId)
-            if (data != null) {
-                val sessionRoundsList = scoreDao.getRoundsForSessionSync(data.round.sessionId)
-                _sessionRounds.value = sessionRoundsList
-                val idx = sessionRoundsList.indexOfFirst { it.id == roundId }
-                _currentGameIndex.value = if (idx >= 0) idx else 0
+            scoreDao.updateSessionFields(sessionId, title, dateMillis)
+            val existingRounds = scoreDao.getRoundsForSessionSync(sessionId).sortedBy { it.gameNumber }
+            val currentRoundCount = existingRounds.size
+
+            for (i in 1..gameCount) {
+                if (i <= currentRoundCount) {
+                    val existingRound = existingRounds[i - 1]
+                    scoreDao.updateRoundFields(
+                        existingRound.id,
+                        distance,
+                        bowType,
+                        targetType,
+                        arrowsPerEnd,
+                        totalEnds
+                    )
+                } else {
+                    val newRound = Round(
+                        sessionId = sessionId,
+                        targetType = targetType,
+                        arrowsPerEnd = arrowsPerEnd,
+                        totalEnds = totalEnds,
+                        gameNumber = i,
+                        distance = distance,
+                        bowType = bowType
+                    )
+                    val newRoundId = scoreDao.insertRound(newRound)
+                    for (e in 1..totalEnds) {
+                        scoreDao.insertEnd(End(roundId = newRoundId, endNumber = e))
+                    }
+                }
             }
-            observeRound(roundId, onLoaded)
+
+            _currentSession.value = scoreDao.getSessionById(sessionId)
+            val updatedRounds = scoreDao.getRoundsForSessionSync(sessionId)
+            val firstRoundId = updatedRounds.firstOrNull()?.id
+            if (firstRoundId != null) {
+                onUpdated(firstRoundId)
+            }
         }
     }
 
-    private fun observeRound(roundId: Long, onFirstLoad: () -> Unit = {}) {
-        observeRoundJob?.cancel()
-        observeRoundJob = viewModelScope.launch {
+    fun loadRound(roundId: Long, onLoaded: () -> Unit = {}) {
+        loadRoundJob?.cancel()
+        _editingShotId.value = null
+        _currentEndIndex.value = 0
+
+        loadRoundJob = viewModelScope.launch {
             var isFirst = true
             scoreDao.getRoundWithEnds(roundId).collect { data ->
                 _roundWithEnds.value = data
@@ -407,6 +271,7 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                 if (isFirst && data != null) {
                     isFirst = false
                     onFirstLoad()
+                    onLoaded()
                 }
             }
         }
@@ -417,6 +282,13 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         observeSessionJob = viewModelScope.launch {
             scoreDao.getRoundsWithEndsForSession(sessionId).collect { list ->
                 _sessionWithAllRounds.value = list
+                val roundsList = list.map { it.round }.sortedBy { it.gameNumber }
+                _sessionRounds.value = roundsList
+                val currentRoundId = _roundWithEnds.value?.round?.id
+                if (currentRoundId != null) {
+                    val idx = roundsList.indexOfFirst { it.id == currentRoundId }
+                    if (idx >= 0) _currentGameIndex.value = idx
+                }
             }
         }
     }
@@ -427,6 +299,15 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         } else {
             InputMode.TARGET_CANVAS
         }
+    }
+
+    fun selectShotToEdit(shotId: Long?) {
+        _editingShotId.value = shotId
+    }
+
+    fun selectEnd(endIndex: Int) {
+        _currentEndIndex.value = endIndex
+        _editingShotId.value = null
     }
 
     fun addShot(scoringRing: Int, xRatio: Float? = null, yRatio: Float? = null) {
@@ -477,100 +358,182 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
 
         if (currentIndex < 0 || currentIndex >= ends.size) return
         val currentEndWithShots = ends[currentIndex]
-        val shots = currentEndWithShots.shots.sortedBy { it.shotNumber }
 
-        if (shots.isNotEmpty()) {
-            val lastShot = shots.last()
-            viewModelScope.launch {
-                scoreDao.deleteShot(lastShot.id)
-            }
+        if (currentEndWithShots.shots.isEmpty()) return
+
+        val lastShot = currentEndWithShots.shots.maxByOrNull { it.shotNumber } ?: return
+
+        viewModelScope.launch {
+            scoreDao.deleteShot(lastShot.id)
+            _editingShotId.value = null
         }
     }
 
-    fun nextEnd(onFinishSession: () -> Unit = {}) {
-        _editingShotId.value = null
-        val endsCount = _roundWithEnds.value?.endsWithShots?.size ?: 0
-        val currentEnd = _currentEndIndex.value
-
-        if (currentEnd < endsCount - 1) {
+    fun nextEnd() {
+        val currentRoundData = _roundWithEnds.value ?: return
+        val totalEnds = currentRoundData.endsWithShots.size
+        if (_currentEndIndex.value < totalEnds - 1) {
             _currentEndIndex.value += 1
-        } else {
-            // Reached end of current game! Check if there is a next game in this session
-            val games = _sessionRounds.value
-            val currentGIndex = _currentGameIndex.value
-            if (currentGIndex < games.size - 1) {
-                val nextGameIndex = currentGIndex + 1
-                val nextRoundId = games[nextGameIndex].id
-                _currentGameIndex.value = nextGameIndex
-                _currentRoundId.value = nextRoundId
-                _currentEndIndex.value = 0
-                observeRound(nextRoundId)
-            } else {
-                // Last end of last game!
-                onFinishSession()
-            }
+            _editingShotId.value = null
         }
     }
 
     fun previousEnd() {
-        _editingShotId.value = null
-        val currentEnd = _currentEndIndex.value
-        if (currentEnd > 0) {
+        if (_currentEndIndex.value > 0) {
             _currentEndIndex.value -= 1
-        } else {
-            // Check if there is a previous game in this session
-            val games = _sessionRounds.value
-            val currentGIndex = _currentGameIndex.value
-            if (currentGIndex > 0) {
-                val prevGameIndex = currentGIndex - 1
-                val prevRoundId = games[prevGameIndex].id
-                _currentGameIndex.value = prevGameIndex
-                _currentRoundId.value = prevRoundId
-                val prevRoundEndsCount = games[prevGameIndex].totalEnds
-                _currentEndIndex.value = (prevRoundEndsCount - 1).coerceAtLeast(0)
-                observeRound(prevRoundId)
+            _editingShotId.value = null
+        }
+    }
+
+    fun nextGame() {
+        val currentRoundData = _roundWithEnds.value ?: return
+        val currentSessionId = currentRoundData.round.sessionId
+        val currentRoundGameNumber = currentRoundData.round.gameNumber
+
+        viewModelScope.launch {
+            val roundsInSession = scoreDao.getRoundsForSessionSync(currentSessionId).sortedBy { it.gameNumber }
+            val nextRound = roundsInSession.find { it.gameNumber == currentRoundGameNumber + 1 }
+            if (nextRound != null) {
+                loadRound(nextRound.id)
             }
         }
     }
 
-    fun selectEnd(index: Int) {
-        _editingShotId.value = null
-        val endsCount = _roundWithEnds.value?.endsWithShots?.size ?: 0
-        if (index in 0 until endsCount) {
-            _currentEndIndex.value = index
+    fun previousGame() {
+        val currentRoundData = _roundWithEnds.value ?: return
+        val currentSessionId = currentRoundData.round.sessionId
+        val currentRoundGameNumber = currentRoundData.round.gameNumber
+
+        if (currentRoundGameNumber <= 1) return
+
+        viewModelScope.launch {
+            val roundsInSession = scoreDao.getRoundsForSessionSync(currentSessionId).sortedBy { it.gameNumber }
+            val prevRound = roundsInSession.find { it.gameNumber == currentRoundGameNumber - 1 }
+            if (prevRound != null) {
+                loadRound(prevRound.id)
+            }
         }
     }
 
-    fun selectGameAndEnd(gameIndex: Int, endIndex: Int) {
-        editingSession = null
-        val games = _sessionRounds.value
-        if (gameIndex in games.indices) {
-            val targetRoundId = games[gameIndex].id
-            _currentGameIndex.value = gameIndex
-            _currentRoundId.value = targetRoundId
-            _currentEndIndex.value = endIndex
-            observeRound(targetRoundId)
+    fun selectGameAndEnd(gameIndex: Int, endIdx: Int) {
+        val currentRoundData = _roundWithEnds.value ?: return
+        val currentSessionId = currentRoundData.round.sessionId
+
+        viewModelScope.launch {
+            val roundsInSession = scoreDao.getRoundsForSessionSync(currentSessionId).sortedBy { it.gameNumber }
+            val targetRound = roundsInSession.getOrNull(gameIndex) ?: return@launch
+
+            loadRoundJob?.cancel()
+            _editingShotId.value = null
+            _currentEndIndex.value = endIdx
+
+            var isFirst = true
+            loadRoundJob = viewModelScope.launch {
+                scoreDao.getRoundWithEnds(targetRound.id).collect { data ->
+                    _roundWithEnds.value = data
+                    if (data != null) {
+                        _currentSession.value = scoreDao.getSessionById(data.round.sessionId)
+                        observeSession(data.round.sessionId)
+                    }
+                    if (isFirst && data != null) {
+                        isFirst = false
+                    }
+                }
+            }
         }
+    }
+
+    private fun onFirstLoad() {
+        val currentRoundData = _roundWithEnds.value ?: return
+        val ends = currentRoundData.endsWithShots.sortedBy { it.end.endNumber }
+
+        for ((index, endWithShots) in ends.withIndex()) {
+            if (endWithShots.shots.size < currentRoundData.round.arrowsPerEnd) {
+                _currentEndIndex.value = index
+                return
+            }
+        }
+        _currentEndIndex.value = (ends.size - 1).coerceAtLeast(0)
     }
 
     fun deleteSession(sessionId: Long) {
         viewModelScope.launch {
             scoreDao.deleteSession(sessionId)
+            _statusMessage.value = "セッションを削除しました"
+            emitUiEvent(UiEvent.ShowToast("セッションを削除しました"))
         }
     }
 
     fun deleteAllData() {
         viewModelScope.launch {
             scoreDao.deleteAllSessions()
+            _sessionsWithRoundsAndEnds.value = emptyList()
+            _roundWithEnds.value = null
+            _sessionWithAllRounds.value = emptyList()
+            _currentSession.value = null
             _statusMessage.value = "すべてのデータを削除しました"
+            emitUiEvent(UiEvent.ShowToast("すべてのデータを削除しました"))
         }
     }
 
-    fun deleteCurrentSession(onDeleted: () -> Unit) {
-        val roundData = _roundWithEnds.value ?: return
-        viewModelScope.launch {
-            scoreDao.deleteSession(roundData.round.sessionId)
-            onDeleted()
+    fun exportDataToUri(uri: Uri, context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    CsvExportImportHelper.exportCsvToStream(outputStream, scoreDao)
+                }
+                _statusMessage.value = "CSVエクスポートが完了しました"
+                emitUiEvent(UiEvent.ShowToast("CSVエクスポートが完了しました"))
+            } catch (e: Exception) {
+                Log.e("ScoringViewModel", "CSV Export Error", e)
+                _statusMessage.value = "エクスポート失敗: ${e.localizedMessage}"
+                emitUiEvent(UiEvent.ShowToast("エクスポート失敗: ${e.localizedMessage}"))
+            }
+        }
+    }
+
+    fun savePendingCsvToUri(uri: Uri, context: Context) {
+        val content = _pendingExportCsvContent.value ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                    outputStream.write(content.toByteArray(Charsets.UTF_8))
+                }
+                _pendingExportCsvContent.value = null
+                _statusMessage.value = "CSV保存が完了しました"
+                emitUiEvent(UiEvent.ShowToast("CSV保存が完了しました"))
+            } catch (e: Exception) {
+                Log.e("ScoringViewModel", "Save Pending CSV Error", e)
+                _statusMessage.value = "CSV保存失敗: ${e.localizedMessage}"
+                emitUiEvent(UiEvent.ShowToast("CSV保存失敗: ${e.localizedMessage}"))
+            }
+        }
+    }
+
+    fun importDataFromUri(uri: Uri, context: Context) {
+        _isImporting.value = true
+        val isCsv = context.contentResolver.openInputStream(uri)?.use { MyTargetsImporter.isCsvHeader(it) } ?: false
+        _importingMessage.value = if (isCsv) {
+            "Scoreのバックアップデータを解析・インポートしています。\nしばらくお待ちください..."
+        } else {
+            "MyTargetsのデータを解析・インポートしています。\nしばらくお待ちください..."
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val result = MyTargetsImporter.importFromUri(context, uri, scoreDao)
+                val successMsg = if (isCsv) "インポートが完了しました（${result.count}件のショット）" else "MyTargetsインポートが完了しました（${result.count}件のショット）"
+                _statusMessage.value = successMsg
+                if (result.csvContent != null) {
+                    _pendingExportCsvContent.value = result.csvContent
+                }
+                emitUiEvent(UiEvent.ShowToast(successMsg))
+            } catch (e: Exception) {
+                Log.e("ScoringViewModel", "Import Error", e)
+                _statusMessage.value = "インポート失敗: ${e.localizedMessage}"
+                emitUiEvent(UiEvent.ShowToast("インポート失敗: ${e.localizedMessage}"))
+            } finally {
+                _isImporting.value = false
+            }
         }
     }
 }
