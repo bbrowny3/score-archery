@@ -57,6 +57,7 @@ import com.example.score.ui.components.ColorBlue
 import com.example.score.ui.components.ColorGold
 import com.example.score.ui.components.ColorRed
 import com.example.score.ui.scoring.ScoringViewModel
+import com.example.score.ui.theme.Dimens
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -160,7 +161,7 @@ fun CreateRoundScreen(
                     .fillMaxWidth()
                     .navigationBarsPadding()
             ) {
-                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp)) {
+                Column(modifier = Modifier.padding(start = Dimens.SpacingLarge, end = Dimens.SpacingLarge, top = Dimens.SpacingMedium, bottom = 36.dp)) {
                     Button(
                         onClick = {
                             val ends = endsInput.toIntOrNull() ?: 6
@@ -194,8 +195,8 @@ fun CreateRoundScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(8.dp)
+                            .height(Dimens.ButtonHeightNormal),
+                        shape = RoundedCornerShape(Dimens.CornerNormal)
                     ) {
                         Text(if (editing != null) "変更を保存して再開" else "スコア記録を開始", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
@@ -207,7 +208,7 @@ fun CreateRoundScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(8.dp)
+                .padding(Dimens.SpacingNormal)
                 .verticalScroll(rememberScrollState())
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -215,10 +216,10 @@ fun CreateRoundScreen(
             // Section 1: Title & Date
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(Dimens.CornerNormal),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(Dimens.SpacingNormal)) {
                     Text("練習/試合名", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
@@ -241,11 +242,11 @@ fun CreateRoundScreen(
                                     cal.get(Calendar.DAY_OF_MONTH)
                                 ).show()
                             },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(Dimens.CornerSmall),
                             color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.height(50.dp)
+                            modifier = Modifier.height(Dimens.ButtonHeightRow)
                         ) {
-                            Box(modifier = Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.padding(horizontal = Dimens.SpacingNormal), contentAlignment = Alignment.Center) {
                                 Text(dateFormatted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -264,10 +265,10 @@ fun CreateRoundScreen(
             // Section 2: Bow Type
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(Dimens.CornerNormal),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(Dimens.SpacingNormal)) {
                     Text("競技種目 (Bow Type)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
@@ -289,10 +290,10 @@ fun CreateRoundScreen(
             // Section 3: Distance
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(Dimens.CornerNormal),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(Dimens.SpacingNormal)) {
                     Text("距離", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     val distOptions = listOf("70m", "60m", "50m", "30m", "25m", "18m", "Field", "カスタム")
@@ -333,10 +334,10 @@ fun CreateRoundScreen(
             // Section 4: Target Type
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(Dimens.CornerNormal),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(Dimens.SpacingNormal)) {
                     Text("ターゲットの種類", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     val targets = listOf(
@@ -406,10 +407,10 @@ fun CreateRoundScreen(
             // Section 5: Scorecard Structure
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(Dimens.CornerNormal),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
+                Column(modifier = Modifier.padding(Dimens.SpacingNormal)) {
                     Text("スコアカード構成", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(

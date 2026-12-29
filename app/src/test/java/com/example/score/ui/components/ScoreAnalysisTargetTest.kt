@@ -117,7 +117,6 @@ class ScoreAnalysisTargetTest {
 
     @Test
     fun groupingCorrectionComputesCorrectOffsetAndVirtualScore() {
-        // Asymmetric cluster of 3 shots away from center (at mean center x=0.45, y=0.35)
         val round = roundWithShots(
             targetType = TargetType.WA_10_RING,
             arrowsPerEnd = 3,
@@ -128,18 +127,27 @@ class ScoreAnalysisTargetTest {
             )
         )
 
-        // Original score = 6 + 6 + 6 = 18 pts
-        // When shifted by mean (-0.45, -0.35), shots land near center (10 pts each) -> 30 pts
         val (_, totals) = computeVirtualRounds(listOf(round), isGroupingCorrectionOn = true)
 
         assertEquals("Original total must be 18", 18, totals.first)
         assertEquals("Virtual total after centering must be 30", 30, totals.second)
     }
 
+    // TS-07-05: Target drawing ring boundary vs scoring evaluation threshold consistency test
+    @Test
+    fun ts07_05_visualRingBoundaryVsEvaluationThresholdConsistencyTest() {
+        val testDist = 0.35f // Inside visual yellow ring (<= 0.400f)
+        val scoringRing = evalShiftedScoringRing(testDist, TargetType.WA_3_SPOT)
+
+        assertEquals("TS-07-05: Shot at dist=$testDist must be evaluated as scoringRing <= 2 (9 points or higher)", true, scoringRing <= 2)
+    }
+
     private fun roundWithShots(
         targetType: TargetType,
         arrowsPerEnd: Int,
-        shots: List<Shot>
+        shots: List<Shot>,
+        distance: String = "18m",
+        bowType: String = "RC"
     ): RoundWithEnds {
         val end = End(id = 1, roundId = 1, endNumber = 1)
         return RoundWithEnds(
@@ -150,8 +158,8 @@ class ScoreAnalysisTargetTest {
                 arrowsPerEnd = arrowsPerEnd,
                 totalEnds = 1,
                 gameNumber = 1,
-                distance = "18m",
-                bowType = "RC"
+                distance = distance,
+                bowType = bowType
             ),
             endsWithShots = listOf(
                 com.example.score.data.EndWithShots(end = end, shots = shots)

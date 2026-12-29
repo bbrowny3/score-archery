@@ -1,9 +1,11 @@
 package com.example.score
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.example.score.data.MyTargetsImporter
 import com.example.score.data.TargetType
 import com.example.score.ui.components.calculateScoreAndCoords
+import com.example.score.ui.theme.Dimens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -81,6 +83,22 @@ class AdditionalCategoriesTest {
             targetType = TargetType.WA_10_RING
         )
         assertEquals(-1, ring)
+    }
+
+    // ==========================================
+    // TS-15: UIスタイリング・レイアウト整合性テスト (Dimens constants)
+    // ==========================================
+    @Test
+    fun ts15_01_dimensConstantsArePositiveAndValid() {
+        assertEquals(2.dp, Dimens.SpacingExtraSmall)
+        assertEquals(4.dp, Dimens.SpacingSmall)
+        assertEquals(8.dp, Dimens.SpacingNormal)
+        assertEquals(12.dp, Dimens.SpacingMedium)
+        assertEquals(16.dp, Dimens.SpacingLarge)
+        assertEquals(24.dp, Dimens.SpacingExtraLarge)
+        assertEquals(6.dp, Dimens.CornerSmall)
+        assertEquals(8.dp, Dimens.CornerNormal)
+        assertEquals(52.dp, Dimens.ButtonHeightNormal)
     }
 
     // ==========================================

@@ -165,7 +165,7 @@ data class AnalysisShot(
     val hasRealCoords: Boolean
 )
 
-private fun evalShiftedScoringRing(dist: Float, targetType: TargetType): Int {
+internal fun evalShiftedScoringRing(dist: Float, targetType: TargetType): Int {
     return when (targetType) {
         TargetType.WA_FIELD -> {
             when {
@@ -180,11 +180,11 @@ private fun evalShiftedScoringRing(dist: Float, targetType: TargetType): Int {
         }
         TargetType.WA_3_SPOT -> {
             when {
-                dist <= 0.0833f -> 0 // X
-                dist <= 0.1667f -> 1 // 10
-                dist <= 0.3333f -> 2 // 9
-                dist <= 0.5000f -> 3 // 8
-                dist <= 0.6667f -> 4 // 7
+                dist <= 0.1000f -> 0 // X
+                dist <= 0.2000f -> 1 // 10
+                dist <= 0.4000f -> 2 // 9
+                dist <= 0.6000f -> 3 // 8
+                dist <= 0.8000f -> 4 // 7
                 dist <= 1.0000f -> 5 // 6
                 else -> -1
             }

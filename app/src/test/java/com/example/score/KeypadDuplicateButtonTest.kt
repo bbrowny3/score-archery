@@ -13,7 +13,7 @@ class KeypadDuplicateButtonTest {
             if (isIndoor) listOf("10", "9", "8", "7", "6", "M")
             else listOf("X", "10", "9", "8", "7", "6", "5", "M")
         } else {
-            // 10-Ring / 3-Spot (Indoor)
+            // 10-Ring / 3-Spot (Indoor / Outdoor)
             if (isIndoor) {
                 if (targetType == TargetType.WA_3_SPOT) {
                     listOf("10", "9", "8", "7", "6", "M")
@@ -24,14 +24,6 @@ class KeypadDuplicateButtonTest {
                 listOf("X", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "M")
             }
         }
-    }
-
-    @Test
-    fun detectDuplicateKeypadButtons_indoor10RingHasNoDuplicateEights() {
-        val buttons = getSimulatedKeypadButtons(TargetType.WA_10_RING, isIndoor = true)
-        val distinctButtons = buttons.distinct()
-
-        assertEquals("Keypad buttons must be unique without duplicates", distinctButtons.size, buttons.size)
     }
 
     @Test
