@@ -33,6 +33,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -45,15 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.score.ui.components.BowTypeBadge
 import com.example.score.ui.components.BowTypeMarkPalette
 import com.example.score.ui.scoring.ScoringViewModel
 import java.text.SimpleDateFormat
@@ -67,12 +66,12 @@ fun SettingsScreen(
     onBackClick: () -> Unit
 ) {
     val fontScale by viewModel.fontScale.collectAsState()
+    val loupeMagnification by viewModel.loupeMagnification.collectAsState()
     val rcMarkColor by viewModel.rcMarkColor.collectAsState()
     val cpMarkColor by viewModel.cpMarkColor.collectAsState()
     val bbMarkColor by viewModel.bbMarkColor.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val isImporting by viewModel.isImporting.collectAsState()
-    val importingMessage by viewModel.importingMessage.collectAsState()
     val pendingCsvContent by viewModel.pendingExportCsvContent.collectAsState()
     val context = LocalContext.current
 
@@ -122,7 +121,7 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("設定", fontWeight = FontWeight.Bold) },
+                title = { Text("設定", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Text("←", fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -183,6 +182,39 @@ fun SettingsScreen(
                 }
             }
 
+            // Section 1.5: Loupe Magnification Slider
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "拡大鏡（ルーペ）倍率",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = String.format(Locale.JAPAN, "%.1f倍", loupeMagnification),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Slider(
+                        value = loupeMagnification,
+                        onValueChange = { viewModel.setLoupeMagnification(it) },
+                        valueRange = 2.0f..10.0f
+                    )
+                }
+            }
+
             // Section 2: Bow Type Mark Colors
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -227,15 +259,11 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "データの保存・復元",
+                        text = "データ管理・バックアップ",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
-                    Text(
-                        text = "すべてのスコアデータをCSVファイルとしてエクスポート（保存）、またはバックアップCSVからインポート（読み込み）します。",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -300,7 +328,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteAllDialog = false }) {
-                    Text("いいえ")
+                    Text("キャンセル")
                 }
             }
         )
@@ -347,7 +375,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(importingMessage)
+                    Text("MyTargetsのデータを解析・インポートしています。\nしばらくお待ちください...")
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -362,33 +390,39 @@ private fun MarkColorSetting(
     colorArgb: Int,
     onColorSelected: (Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        BowTypeBadge(bowType = bowType, colorArgb = colorArgb)
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(text = "種別 $bowType", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color(colorArgb))
+                    .border(1.dp, Color.Gray, CircleShape)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             BowTypeMarkPalette.options.forEach { option ->
-                val isSelected = colorArgb == option.argb
+                val isSelected = (option.argb == colorArgb)
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .background(Color(option.argb), CircleShape)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(option.argb))
+                        .clickable { onColorSelected(option.argb) }
                         .border(
                             width = if (isSelected) 3.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
                             shape = CircleShape
                         )
-                        .clickable { onColorSelected(option.argb) }
-                        .semantics {
-                            contentDescription = "${bowType}のマーク色: ${option.name}"
-                            selected = isSelected
-                        }
                 )
             }
         }

@@ -88,6 +88,7 @@ fun TargetCanvas(
     bowType: String = "RC",
     distance: String = "70m",
     shots: List<Shot>,
+    loupeMagnification: Float = 4.0f,
     onShotAdded: (scoringRing: Int, xRatio: Float, yRatio: Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -292,7 +293,7 @@ fun TargetCanvas(
 
                 // Magnified target view inside loupe (4.0x zoom for enhanced visibility)
                 translate(left = loupeCenter.x - dPos.x, top = loupeCenter.y - dPos.y) {
-                    scale(scale = 4.0f, pivot = dPos) {
+                    scale(scale = loupeMagnification, pivot = dPos) {
                         translate(left = offsetX, top = offsetY) {
                             scale(scale = scale, pivot = Offset(cx, cy)) {
                                 when (targetType) {

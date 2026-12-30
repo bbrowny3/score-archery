@@ -59,6 +59,7 @@ fun ScoringScreen(
     val editingShotId by viewModel.editingShotId.collectAsState()
     val sessionRounds by viewModel.sessionRounds.collectAsState()
     val currentGameIndex by viewModel.currentGameIndex.collectAsState()
+    val loupeMagnification by viewModel.loupeMagnification.collectAsState()
 
     val roundData = roundWithEnds?.round
     val currentRound = roundData ?: Round(sessionId = 0)
@@ -236,6 +237,7 @@ fun ScoringScreen(
                         bowType = roundData?.bowType ?: "RC",
                         distance = roundData?.distance ?: "70m",
                         shots = currentShots,
+                        loupeMagnification = loupeMagnification,
                         onShotAdded = { scoringRing, xRatio, yRatio ->
                             viewModel.addShot(scoringRing, xRatio, yRatio)
                         }

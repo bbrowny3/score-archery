@@ -56,6 +56,14 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         prefs.edit().putFloat("font_scale", scale).apply()
     }
 
+    private val _loupeMagnification = MutableStateFlow(prefs.getFloat("loupe_magnification", 4.0f))
+    val loupeMagnification: StateFlow<Float> = _loupeMagnification.asStateFlow()
+
+    fun setLoupeMagnification(magnification: Float) {
+        _loupeMagnification.value = magnification
+        prefs.edit().putFloat("loupe_magnification", magnification).apply()
+    }
+
     private val _rcMarkColor = MutableStateFlow(
         prefs.getInt("bow_mark_rc", BowTypeMarkPalette.DEFAULT_RC)
     )
