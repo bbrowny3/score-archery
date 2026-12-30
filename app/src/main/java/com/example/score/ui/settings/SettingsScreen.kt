@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -123,10 +122,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("設定", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                title = { Text("設定", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Text("←", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("←", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -136,145 +135,138 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(5.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            // Section 0: App Theme Setting
+            // Group 1: Visual / Display Settings
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "テーマ（背景色）",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val themeOptions = listOf(
-                            Triple("システム", ThemeMode.SYSTEM, "自動"),
-                            Triple("ライト", ThemeMode.LIGHT, "明るい"),
-                            Triple("ダーク", ThemeMode.DARK, "暗い")
-                        )
-
-                        themeOptions.forEach { (label, mode, desc) ->
-                            val isSelected = themeMode == mode
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { viewModel.setThemeMode(mode) },
-                                label = {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(text = label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text(text = desc, fontSize = 10.sp)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Section 1: Font Size
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "文字サイズ",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val sizes = listOf(
-                            Triple("小", 1.0f, "標準サイズ"),
-                            Triple("中", 1.2f, "やや大きめ"),
-                            Triple("大", 1.4f, "大きめ")
-                        )
-
-                        sizes.forEach { (label, scale, desc) ->
-                            val isSelected = fontScale == scale
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { viewModel.setFontScale(scale) },
-                                label = {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(text = label, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text(text = desc, fontSize = 10.sp)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Section 1.5: Loupe Magnification Slider
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "拡大鏡（ルーペ）倍率",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            text = String.format(Locale.JAPAN, "%.1f倍", loupeMagnification),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Slider(
-                        value = loupeMagnification,
-                        onValueChange = { viewModel.setLoupeMagnification(it) },
-                        valueRange = 2.0f..10.0f
-                    )
-                }
-            }
-
-            // Section 2: Bow Type Mark Colors
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "表示設定",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+
+                    // Theme Sub-Setting
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text("テーマ（背景色）", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val themeOptions = listOf(
+                                Triple("システム", ThemeMode.SYSTEM, "自動"),
+                                Triple("ライト", ThemeMode.LIGHT, "明るい"),
+                                Triple("ダーク", ThemeMode.DARK, "暗い")
+                            )
+
+                            themeOptions.forEach { (label, mode, desc) ->
+                                val isSelected = themeMode == mode
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.setThemeMode(mode) },
+                                    label = {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                                        ) {
+                                            Text(text = label, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 12.sp)
+                                            Text(text = desc, fontSize = 10.sp, lineHeight = 10.sp)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Font Size Sub-Setting
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text("文字サイズ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val sizes = listOf(
+                                Triple("小", 1.0f, "標準"),
+                                Triple("中", 1.2f, "やや大きめ"),
+                                Triple("大", 1.4f, "大きめ")
+                            )
+
+                            sizes.forEach { (label, scale, desc) ->
+                                val isSelected = fontScale == scale
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.setFontScale(scale) },
+                                    label = {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                                        ) {
+                                            Text(text = label, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 12.sp)
+                                            Text(text = desc, fontSize = 10.sp, lineHeight = 10.sp)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Loupe Magnification Sub-Setting
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("拡大鏡（ルーペ）倍率", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = String.format(Locale.JAPAN, "%.1f倍", loupeMagnification),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Slider(
+                            value = loupeMagnification,
+                            onValueChange = { viewModel.setLoupeMagnification(it) },
+                            valueRange = 2.0f..10.0f
+                        )
+                    }
+                }
+            }
+
+            // Group 2: Input / Badge Settings
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "種別マークの色",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 15.sp
                     )
                     MarkColorSetting(
                         bowType = "RC",
@@ -294,25 +286,24 @@ fun SettingsScreen(
                 }
             }
 
-            // Section 3: Data Backup & Restore (Export & Import CSV & Delete All)
+            // Group 3: Data & System Management
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "データ管理・バックアップ",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 15.sp
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
                             onClick = {
@@ -321,8 +312,8 @@ fun SettingsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp),
-                            shape = RoundedCornerShape(8.dp)
+                                .height(40.dp),
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Text("データエクスポート", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
@@ -333,24 +324,22 @@ fun SettingsScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp),
-                            shape = RoundedCornerShape(8.dp)
+                                .height(40.dp),
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Text("データインポート", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
                     OutlinedButton(
                         onClick = { showDeleteAllDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(42.dp),
-                        shape = RoundedCornerShape(8.dp),
+                            .height(38.dp),
+                        shape = RoundedCornerShape(6.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text("全データ消去", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("全データ消去", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -360,8 +349,8 @@ fun SettingsScreen(
     if (showDeleteAllDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
-            title = { Text("全データ消去の確認", fontWeight = FontWeight.Bold) },
-            text = { Text("全てのデータを削除しますか？この操作は取り消せません。") },
+            title = { Text("全データ消去の確認", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = { Text("全てのデータを削除しますか？この操作は取り消せません。", fontSize = 13.sp) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -369,12 +358,12 @@ fun SettingsScreen(
                         showDeleteAllDialog = false
                     }
                 ) {
-                    Text("はい", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text("はい", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteAllDialog = false }) {
-                    Text("キャンセル")
+                    Text("キャンセル", fontSize = 13.sp)
                 }
             }
         )
@@ -386,8 +375,8 @@ fun SettingsScreen(
                 showSaveCsvDialog = false
                 viewModel.clearPendingExportCsv()
             },
-            title = { Text("変換CSVの保存", fontWeight = FontWeight.Bold) },
-            text = { Text("MyTargetsからデータを正常にインポートしました。変換されたCSVファイルを Google Drive や端末に保存しますか？") },
+            title = { Text("変換CSVの保存", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = { Text("MyTargetsからデータを正常にインポートしました。変換されたCSVファイルを Google Drive や端末に保存しますか？", fontSize = 13.sp) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -395,7 +384,7 @@ fun SettingsScreen(
                         saveCsvLauncher.launch("MyTargets_converted_for_Score.csv")
                     }
                 ) {
-                    Text("Google Drive/端末に保存", fontWeight = FontWeight.Bold)
+                    Text("Google Drive/端末に保存", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             },
             dismissButton = {
@@ -405,7 +394,7 @@ fun SettingsScreen(
                         viewModel.clearPendingExportCsv()
                     }
                 ) {
-                    Text("あとで")
+                    Text("あとで", fontSize = 13.sp)
                 }
             }
         )
@@ -414,14 +403,14 @@ fun SettingsScreen(
     if (isImporting) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("データインポート中", fontWeight = FontWeight.Bold) },
+            title = { Text("データインポート中", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
             text = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("MyTargetsのデータを解析・インポートしています。\nしばらくお待ちください...")
+                    Text("MyTargetsのデータを解析・インポートしています。\nしばらくお待ちください...", fontSize = 13.sp)
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -442,30 +431,30 @@ private fun MarkColorSetting(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "種別 $bowType", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(text = "種別 $bowType", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
                     .background(Color(colorArgb))
                     .border(1.dp, Color.Gray, CircleShape)
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             BowTypeMarkPalette.options.forEach { option ->
                 val isSelected = (option.argb == colorArgb)
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(Color(option.argb))
                         .clickable { onColorSelected(option.argb) }
                         .border(
-                            width = if (isSelected) 3.dp else 1.dp,
+                            width = if (isSelected) 2.5.dp else 1.dp,
                             color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
                             shape = CircleShape
                         )
