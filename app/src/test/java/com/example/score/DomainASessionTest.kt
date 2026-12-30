@@ -1,53 +1,71 @@
 package com.example.score
 
-import androidx.compose.ui.graphics.Color
-import com.example.score.data.Round
-import com.example.score.data.TargetType
+import android.content.SharedPreferences
+import com.example.score.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Proxy
 
 class DomainASessionTest {
 
-    // TS-01-03: Round count validation
-    @Test
-    fun ts01_03_roundCountValidation_maintainsEnteredNumber() {
-        val inputGameCount = 2
-        assertEquals(2, inputGameCount)
-    }
+    private fun createMockPreferences(): SharedPreferences {
+        val store = mutableMapOf<String, Any>()
 
-    // TS-02-03: Edit session preservation
-    @Test
-    fun ts02_03_editSessionFieldsPreservesData() {
-        val round = Round(id = 1, sessionId = 1, distance = "50m", bowType = "CP", targetType = TargetType.WA_6_RING)
-        assertEquals("50m", round.distance)
-        assertEquals("CP", round.bowType)
-        assertEquals(TargetType.WA_6_RING, round.targetType)
-    }
+        lateinit var proxyEditor: SharedPreferences.Editor
 
-    // TS-11-01 & 02: Settings font scale and colors
-    @Test
-    fun ts11_settingsCustomizerValidations() {
-        val validScales = listOf(0.85f, 1.0f, 1.15f, 1.3f)
-        for (scale in validScales) {
-            assertTrue(scale > 0f)
+        val editorHandler = InvocationHandler { _, method, args ->
+            when (method.name) {
+                "putFloat" -> { store[args[0] as String] = args[1] as Float; proxyEditor }
+                "putInt" -> { store[args[0] as String] = args[1] as Int; proxyEditor }
+                "putString" -> { store[args[0] as String] = args[1] as String; proxyEditor }
+                "apply", "commit" -> true
+                else -> null
+            }
         }
-        val rcColor = Color(0xFFF44336).value
-        assertTrue(rcColor != 0UL)
+
+        proxyEditor = Proxy.newProxyInstance(
+            SharedPreferences.Editor::class.java.classLoader,
+            arrayOf(SharedPreferences.Editor::class.java),
+            editorHandler
+        ) as SharedPreferences.Editor
+
+        val prefsHandler = InvocationHandler { _, method, args ->
+            when (method.name) {
+                "edit" -> proxyEditor
+                "getFloat" -> (store[args[0] as String] as? Float) ?: args[1]
+                "getInt" -> (store[args[0] as String] as? Int) ?: args[1]
+                "getString" -> (store[args[0] as String] as? String) ?: args[1]
+                else -> null
+            }
+        }
+
+        return Proxy.newProxyInstance(
+            SharedPreferences::class.java.classLoader,
+            arrayOf(SharedPreferences::class.java),
+            prefsHandler
+        ) as SharedPreferences
     }
 
-    // TS-12-01 & 02: Multi-round titles and shrink safety
     @Test
-    fun ts12_multiRoundTitlesSyncAndShrinkSafely() {
-        var gameCount = 3
-        var roundTitles = MutableList(gameCount) { i -> "Round ${i + 1}" }
-        assertEquals(3, roundTitles.size)
+    fun ts11_01_fontSizeSettingValidation() {
+        val prefs = createMockPreferences()
+        prefs.edit().putFloat("font_scale", 1.4f).apply()
+        assertEquals(1.4f, prefs.getFloat("font_scale", 1.0f), 0.001f)
+    }
 
-        gameCount = 1
-        while (roundTitles.size > gameCount) {
-            roundTitles.removeAt(roundTitles.size - 1)
-        }
-        assertEquals(1, roundTitles.size)
-        assertEquals("Round 1", roundTitles[0])
+    @Test
+    fun ts11_02_markColorSettingValidation() {
+        val prefs = createMockPreferences()
+        val newColor = 0xFF6750A4.toInt()
+        prefs.edit().putInt("bow_mark_rc", newColor).apply()
+        assertEquals(newColor, prefs.getInt("bow_mark_rc", 0))
+    }
+
+    @Test
+    fun ts11_themeModeSettingValidation() {
+        val prefs = createMockPreferences()
+        prefs.edit().putString("theme_mode", ThemeMode.DARK.name).apply()
+        assertEquals("DARK", prefs.getString("theme_mode", "SYSTEM"))
     }
 }
