@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.score.data.SessionWithRoundsAndEnds
 import com.example.score.ui.components.BowTypeBadge
 import com.example.score.ui.components.bowTypeMarkColor
@@ -55,7 +56,7 @@ fun HistoryScreen(
     viewModel: ScoringViewModel,
     onNewRoundClick: () -> Unit,
     onRoundClick: (Long) -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit = {}
 ) {
     val sessionsList by viewModel.sessionsWithRoundsAndEnds.collectAsState()
     val rcMarkColor by viewModel.rcMarkColor.collectAsState()
@@ -346,6 +347,20 @@ fun HistoryScreen(
                         }
                     }
                 }
+            }
+
+            // Bottom-Left Gear FAB (z-index 10 to stay on top of list)
+            FloatingActionButton(
+                onClick = onSettingsClick,
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(16.dp)
+                    .zIndex(10f)
+            ) {
+                Text("⚙️", fontSize = 20.sp)
             }
 
             // Long Click Bottom Sheet / Dialog for Edit & Delete
