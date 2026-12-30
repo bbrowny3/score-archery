@@ -65,7 +65,7 @@ internal fun RoundScoreCardTable(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black)
-                .padding(vertical = 3.dp, horizontal = 6.dp)
+                .padding(vertical = 2.dp, horizontal = 4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -84,7 +84,7 @@ internal fun RoundScoreCardTable(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .clickable { onToggleSort() }
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
+                        .padding(horizontal = 2.dp, vertical = 1.dp)
                 ) {
                     Text(
                         text = "射順",
@@ -96,9 +96,9 @@ internal fun RoundScoreCardTable(
                         checked = isSortedByScore,
                         onCheckedChange = { onToggleSort() },
                         modifier = Modifier
-                            .scale(0.65f)
-                            .height(16.dp)
-                            .width(30.dp)
+                            .scale(0.6f)
+                            .height(14.dp)
+                            .width(28.dp)
                     )
                     Text(
                         text = "スコア順",
@@ -127,7 +127,7 @@ internal fun RoundScoreCardTable(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF1F1F1F))
-                .padding(vertical = 2.dp),
+                .padding(vertical = 1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.width(32.dp))
@@ -155,7 +155,7 @@ internal fun RoundScoreCardTable(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onSelectEndToEdit(endIdx) }
-                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                    .padding(vertical = 1.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ScorecardTableCell("${endIdx + 1}", modifier = Modifier.width(32.dp), isBold = true, fontSize = 11.sp)
@@ -197,7 +197,7 @@ internal fun RoundScoreCardTable(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .padding(vertical = 3.dp),
+                .padding(vertical = 1.5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ScorecardTableCell("X: $countX", modifier = Modifier.weight(1f), fontSize = 10.sp, isBold = true)
@@ -219,7 +219,7 @@ internal fun ScorecardTableCell(
     color: Color = Color.Unspecified
 ) {
     Box(
-        modifier = modifier.padding(vertical = 1.dp),
+        modifier = modifier.padding(vertical = 0.5.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -234,7 +234,7 @@ internal fun ScorecardTableCell(
 @Composable
 internal fun ScorecardMiniBadge(scoreText: String, targetType: TargetType) {
     val fontScale = LocalDensity.current.fontScale
-    val badgeSize = (22 * fontScale).dp
+    val badgeSize = (20 * fontScale).dp
 
     val bgColor = getShotBadgeColor(targetType, scoreText)
     val textColor = getShotBadgeTextColor(targetType, scoreText)

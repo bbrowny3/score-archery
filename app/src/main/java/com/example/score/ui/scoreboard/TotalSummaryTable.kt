@@ -38,8 +38,8 @@ internal fun TotalSummaryTable(
             .fillMaxWidth()
             .border(1.2.dp, Color.Black, RoundedCornerShape(4.dp))
             .background(Color.Black)
-            .padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +71,7 @@ internal fun TotalSummaryTable(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFF262626))
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -88,7 +88,7 @@ internal fun TotalSummaryTable(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFF141414))
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 3.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
