@@ -17,6 +17,7 @@ import com.example.score.data.Shot
 import com.example.score.data.TargetType
 import com.example.score.data.TrainingSession
 import com.example.score.ui.components.BowTypeMarkPalette
+import com.example.score.ui.theme.ThemeMode
 import com.example.score.ui.util.UiEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +47,20 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _uiEvent.emit(event)
         }
+    }
+
+    private val _themeMode = MutableStateFlow(
+        try {
+            ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
+        } catch (_: Exception) {
+            ThemeMode.SYSTEM
+        }
+    )
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
+        _themeMode.value = mode
+        prefs.edit().putString("theme_mode", mode.name).apply()
     }
 
     private val _fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))

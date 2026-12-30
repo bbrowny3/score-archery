@@ -19,8 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.score.ui.history.HistoryScreen
 import com.example.score.ui.round.CreateRoundScreen
-import com.example.score.ui.scoreboard.ScoreboardScreen
 import com.example.score.ui.scoreboard.ScoreAnalysisScreen
+import com.example.score.ui.scoreboard.ScoreboardScreen
 import com.example.score.ui.scoring.ScoringScreen
 import com.example.score.ui.scoring.ScoringViewModel
 import com.example.score.ui.settings.SettingsScreen
@@ -31,12 +31,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ScoreTheme {
+            val scoringViewModel: ScoringViewModel = viewModel()
+            val themeMode by scoringViewModel.themeMode.collectAsState()
+
+            ScoreTheme(themeMode = themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    ArcheryAppNavigation()
+                    ArcheryAppNavigation(scoringViewModel = scoringViewModel)
                 }
             }
         }
@@ -158,30 +161,29 @@ fun ArcheryAppNavigation(
 
             composable("scoreboard/{roundId}") { backStackEntry ->
                 val roundId = backStackEntry.arguments?.getString("roundId")?.toLongOrNull() ?: 0L
-                LaunchedEffect(roundId) {
-                    scoringViewModel.loadRound(roundId)
-                }
+
                 ScoreboardScreen(
                     viewModel = scoringViewModel,
                     onOpenAnalysis = {
-                        navController.navigate("score_analysis")
+                        navController.navigate("analysis/$roundId")
                     },
                     onBackToHistory = {
                         navController.navigate("history") {
                             popUpTo("history") { inclusive = true }
                         }
                     },
-                    onEditEnd = { index ->
-                        scoringViewModel.selectEnd(index)
+                    onEditEnd = { endIdx ->
                         navController.navigate("scoring")
                     }
                 )
             }
 
-            composable("score_analysis") {
+            composable("analysis/{roundId}") {
                 ScoreAnalysisScreen(
                     viewModel = scoringViewModel,
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
                 )
             }
         }

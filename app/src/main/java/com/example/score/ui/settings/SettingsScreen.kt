@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.score.ui.components.BowTypeMarkPalette
 import com.example.score.ui.scoring.ScoringViewModel
+import com.example.score.ui.theme.ThemeMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,6 +68,7 @@ fun SettingsScreen(
 ) {
     val fontScale by viewModel.fontScale.collectAsState()
     val loupeMagnification by viewModel.loupeMagnification.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
     val rcMarkColor by viewModel.rcMarkColor.collectAsState()
     val cpMarkColor by viewModel.cpMarkColor.collectAsState()
     val bbMarkColor by viewModel.bbMarkColor.collectAsState()
@@ -138,6 +140,50 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Section 0: App Theme Setting
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "テーマ（背景色）",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val themeOptions = listOf(
+                            Triple("システム", ThemeMode.SYSTEM, "自動"),
+                            Triple("ライト", ThemeMode.LIGHT, "明るい"),
+                            Triple("ダーク", ThemeMode.DARK, "暗い")
+                        )
+
+                        themeOptions.forEach { (label, mode, desc) ->
+                            val isSelected = themeMode == mode
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { viewModel.setThemeMode(mode) },
+                                label = {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(text = label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(text = desc, fontSize = 10.sp)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // Section 1: Font Size
             Card(
                 modifier = Modifier.fillMaxWidth(),
