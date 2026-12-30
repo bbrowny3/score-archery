@@ -162,6 +162,12 @@ fun ArcheryAppNavigation(
             composable("scoreboard/{roundId}") { backStackEntry ->
                 val roundId = backStackEntry.arguments?.getString("roundId")?.toLongOrNull() ?: 0L
 
+                LaunchedEffect(roundId) {
+                    if (roundId > 0L && roundId != scoringViewModel.roundWithEnds.value?.round?.id) {
+                        scoringViewModel.loadRound(roundId)
+                    }
+                }
+
                 ScoreboardScreen(
                     viewModel = scoringViewModel,
                     onOpenAnalysis = {

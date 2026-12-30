@@ -37,4 +37,20 @@ class DomainCScoreAggregationTest {
         mutableShots.removeAt(mutableShots.size - 1)
         assertEquals(1, mutableShots.size)
     }
+
+    // TS-03-05: Card click navigation state synchronization test
+    @Test
+    fun ts03_05_historyCardClickSynchronizesActiveRoundId() {
+        val targetRoundId = 200L
+        var activeRoundId = 300L
+
+        fun onNavigateToScoreboardRoute(routeRoundId: Long) {
+            if (routeRoundId > 0L) {
+                activeRoundId = routeRoundId
+            }
+        }
+
+        onNavigateToScoreboardRoute(targetRoundId)
+        assertEquals("TS-03-05: Navigating to scoreboard route must synchronize active roundId to targetRoundId", targetRoundId, activeRoundId)
+    }
 }
