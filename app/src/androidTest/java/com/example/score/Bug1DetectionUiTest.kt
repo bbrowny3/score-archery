@@ -2,7 +2,6 @@ package com.example.score
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -36,7 +35,7 @@ class Bug1DetectionUiTest {
     }
 
     @Test
-    fun roundCountInputIsUsedToCreateTwoPersistedRounds() {
+    fun ts01_03_roundCountInputIsUsedToCreateTwoPersistedRounds() {
         composeTestRule.onNodeWithText("+").performClick()
         composeTestRule.onNodeWithText("End数").performScrollTo().performTextReplacement("1")
         composeTestRule.onNodeWithText("ラウンド数").performScrollTo().performTextReplacement("2")
@@ -52,6 +51,6 @@ class Bug1DetectionUiTest {
         val savedSession = runBlocking { dao.getAllSessionsWithRoundsAndEndsSync().last() }
         assertEquals(2, savedSession.roundsWithEnds.size)
         assertEquals(1, savedSession.roundsWithEnds.first().endsWithShots.size)
-        composeTestRule.onNodeWithTag("scoring_target_canvas").assertIsDisplayed()
+        composeTestRule.onNodeWithText("エンド合計").assertIsDisplayed()
     }
 }

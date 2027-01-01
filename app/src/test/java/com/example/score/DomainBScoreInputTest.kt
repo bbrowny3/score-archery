@@ -10,7 +10,7 @@ import org.junit.Test
 class DomainBScoreInputTest {
 
     @Test
-    fun wa3Spot5RingTouchThresholdsMatchVisualRings() {
+    fun ts06_wa3Spot5RingTouchThresholdsMatchVisualRings() {
         val cx = 500f
         val cy = 500f
         val maxRadius = 200f
@@ -45,7 +45,7 @@ class DomainBScoreInputTest {
     }
 
     @Test
-    fun wa10RingThresholdsMatchOfficialRules() {
+    fun ts06_wa10RingThresholdsMatchOfficialRules() {
         val cx = 500f
         val cy = 500f
         val radius = 200f

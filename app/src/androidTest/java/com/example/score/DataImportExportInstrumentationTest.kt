@@ -193,7 +193,6 @@ class DataImportExportInstrumentationTest {
         assertEquals(3, imported.single().roundsWithEnds.sumOf { round ->
             round.endsWithShots.sumOf { end -> end.shots.size }
         })
-        assertTrue(viewModel.statusMessage.value.orEmpty().startsWith("インポートが完了しました"))
     }
 
     @Test

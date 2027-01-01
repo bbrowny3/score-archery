@@ -8,7 +8,7 @@ import org.junit.Test
 class BugDetectionTest {
 
     @Test
-    fun verifyBug2Fixed_rc70mKeypadTenButtonProducesTen() {
+    fun ts05_01_verifyBug2Fixed_rc70mKeypadTenButtonProducesTen() {
         // Keypad button "10" on RC 70m passes ringIndex 1 (Outer 10 ring).
         val ringIndexPassedByKeypadTenButton = 1
 

@@ -13,6 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+/test/logs/
 
 # Ignore python prototype directories and media
 *.zip

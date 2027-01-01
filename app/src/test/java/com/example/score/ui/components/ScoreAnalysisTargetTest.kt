@@ -11,7 +11,7 @@ import org.junit.Test
 class ScoreAnalysisTargetTest {
 
     @Test
-    fun aggregateThreeSpotCoordinatesNormalizesSingleSpotDistances() {
+    fun ts06_aggregateThreeSpotCoordinatesNormalizesSingleSpotDistances() {
         val (x3, y3) = aggregateThreeSpotCoordinates(0f, 0f, 3)
         assertEquals(0f, x3, 0.001f)
         assertEquals(0f, y3, 0.001f)
@@ -22,7 +22,7 @@ class ScoreAnalysisTargetTest {
     }
 
     @Test
-    fun syntheticCoordsAreInsideRingBoundaries() {
+    fun ts06_syntheticCoordsAreInsideRingBoundaries() {
         val (x10, y10) = generateSyntheticCoordsForRing(
             scoringRing = 1,
             shotId = 42L,
@@ -42,7 +42,7 @@ class ScoreAnalysisTargetTest {
     }
 
     @Test
-    fun computeVirtualRoundsMaintainsUnchangedScoreWhenGroupingIsCentered() {
+    fun ts07_03_computeVirtualRoundsMaintainsUnchangedScoreWhenGroupingIsCentered() {
         val round = roundWithShots(
             targetType = TargetType.WA_10_RING,
             arrowsPerEnd = 3,
@@ -63,7 +63,7 @@ class ScoreAnalysisTargetTest {
     }
 
     @Test
-    fun computeVirtualRoundsReturnsOriginalTotalsWhenGroupingCorrectionDisabled() {
+    fun ts07_03_computeVirtualRoundsReturnsOriginalTotalsWhenGroupingCorrectionDisabled() {
         val round = roundWithShots(
             targetType = TargetType.WA_10_RING,
             arrowsPerEnd = 3,
@@ -82,7 +82,7 @@ class ScoreAnalysisTargetTest {
     }
 
     @Test
-    fun threeSpotOuterScoringRingRemainsScoredAfterCorrection() {
+    fun ts07_04_threeSpotOuterScoringRingRemainsScoredAfterCorrection() {
         val round = roundWithShots(
             targetType = TargetType.WA_3_SPOT,
             arrowsPerEnd = 3,
@@ -99,7 +99,7 @@ class ScoreAnalysisTargetTest {
     }
 
     @Test
-    fun sixRingOuterScoringRingRemainsScoredAfterCorrection() {
+    fun ts07_04_sixRingOuterScoringRingRemainsScoredAfterCorrection() {
         val round = roundWithShots(
             targetType = TargetType.WA_6_RING,
             arrowsPerEnd = 6,
@@ -116,7 +116,7 @@ class ScoreAnalysisTargetTest {
     }
 
     @Test
-    fun groupingCorrectionComputesCorrectOffsetAndVirtualScore() {
+    fun ts07_04_groupingCorrectionComputesCorrectOffsetAndVirtualScore() {
         val round = roundWithShots(
             targetType = TargetType.WA_10_RING,
             arrowsPerEnd = 3,

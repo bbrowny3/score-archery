@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MyTargetsImporterTest {
     @Test
-    fun recognizesZipWhenStreamReturnsHeaderInShortReads() {
+    fun ts10_02_recognizesZipWhenStreamReturnsHeaderInShortReads() {
         val input = object : ByteArrayInputStream(byteArrayOf(0x50, 0x4b, 0x03, 0x04)) {
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
                 super.read(buffer, offset, minOf(length, 1))
@@ -17,7 +17,7 @@ class MyTargetsImporterTest {
     }
 
     @Test
-    fun recognizesEmptyZipSignature() {
+    fun ts10_02_recognizesEmptyZipSignature() {
         assertTrue(
             MyTargetsImporter.hasZipSignature(
                 ByteArrayInputStream(byteArrayOf(0x50, 0x4b, 0x05, 0x06))
@@ -26,7 +26,7 @@ class MyTargetsImporterTest {
     }
 
     @Test
-    fun rejectsNonZipAndTruncatedHeaders() {
+    fun ts10_02_rejectsNonZipAndTruncatedHeaders() {
         assertFalse(
             MyTargetsImporter.hasZipSignature(
                 ByteArrayInputStream("SQLite".toByteArray())

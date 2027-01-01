@@ -37,7 +37,7 @@ class UiStylingAndLayoutTest {
     }
 
     @Test
-    fun majorHistoryAndCreateControlsAreVisibleAndInteractive() {
+    fun ts15_01_majorHistoryAndCreateControlsAreVisibleAndInteractive() {
         composeTestRule.onNodeWithText("スコア記録").assertIsDisplayed()
         composeTestRule.onNodeWithText("+").assertIsDisplayed().performClick()
 
@@ -50,7 +50,7 @@ class UiStylingAndLayoutTest {
     }
 
     @Test
-    fun createScreenPrimaryControlsFitEmulatorViewportAndStartScoring() {
+    fun ts15_01_createScreenPrimaryControlsFitEmulatorViewportAndStartScoring() {
         composeTestRule.onNodeWithText("+").performClick()
         val root = composeTestRule.onRoot().getBoundsInRoot()
         val startButton = composeTestRule.onNodeWithText("スコア記録を開始").getBoundsInRoot()

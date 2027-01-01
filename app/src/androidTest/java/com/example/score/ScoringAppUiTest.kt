@@ -35,7 +35,7 @@ class ScoringAppUiTest {
     }
 
     @Test
-    fun appLaunchShowsEmptyHistoryAndCreateRoundOptions() {
+    fun ts01_01_appLaunchShowsEmptyHistoryAndCreateRoundOptions() {
         composeTestRule.onNodeWithText("スコア記録").assertIsDisplayed()
         composeTestRule.onNodeWithText("条件に一致するスコアはありません").assertIsDisplayed()
         composeTestRule.onNodeWithText("+").performClick()
@@ -45,7 +45,7 @@ class ScoringAppUiTest {
     }
 
     @Test
-    fun roundCountInputCreatesExactlyTwoRoundsAndConfiguredEnds() {
+    fun ts01_03_roundCountInputCreatesExactlyTwoRoundsAndConfiguredEnds() {
         composeTestRule.onNodeWithText("+").performClick()
         composeTestRule.onNodeWithText("End数").performScrollTo().performTextReplacement("2")
         composeTestRule.onNodeWithText("ラウンド数").performScrollTo().performTextReplacement("2")

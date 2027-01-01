@@ -9,7 +9,7 @@ import java.io.ByteArrayInputStream
 class CsvAndZipImportExportTest {
 
     @Test
-    fun hasZipSignatureDetectsStandardZipHeader() {
+    fun ts10_02_hasZipSignatureDetectsStandardZipHeader() {
         val zipHeader = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x00, 0x00)
         assertTrue(MyTargetsImporter.hasZipSignature(ByteArrayInputStream(zipHeader)))
 
@@ -18,7 +18,7 @@ class CsvAndZipImportExportTest {
     }
 
     @Test
-    fun sanitizeZipBytesRemovesLeadingSlashesInZipHeader() {
+    fun ts10_02_sanitizeZipBytesRemovesLeadingSlashesInZipHeader() {
         val rawInput = byteArrayOf(
             0x50, 0x4B, 0x03, 0x04, // LFH sig
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

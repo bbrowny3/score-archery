@@ -11,7 +11,7 @@ import org.junit.Assert.*
  */
 class ExampleUnitTest {
     @Test
-    fun addition_isCorrect() {
+    fun ts01_01_addition_isCorrect() {
         assertEquals(4, 2 + 2)
     }
 }

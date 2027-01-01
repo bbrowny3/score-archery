@@ -27,7 +27,7 @@ class KeypadDuplicateButtonTest {
     }
 
     @Test
-    fun allKeypadConfigurationsHaveNoDuplicates() {
+    fun ts14_01_allKeypadConfigurationsHaveNoDuplicates() {
         val configs = listOf(
             Pair(TargetType.WA_FIELD, false),
             Pair(TargetType.WA_6_RING, true),

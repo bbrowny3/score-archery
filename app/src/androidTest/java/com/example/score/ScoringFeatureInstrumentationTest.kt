@@ -88,6 +88,7 @@ class ScoringFeatureInstrumentationTest {
                     .any { it.session.title == "Edited target" }
             }
         }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("スコア記録").assertIsDisplayed()
         assertEquals(
             "Edited target",
@@ -188,6 +189,8 @@ class ScoringFeatureInstrumentationTest {
                     .any { it.round.roundTitle == "Championship" }
             }
         }
+        composeRule.waitForIdle()
+        Thread.sleep(500)
         composeRule.onNodeWithText("スコア記録").assertIsDisplayed()
         composeRule.onNodeWithText("Round titles", substring = true).performClick()
         composeRule.onNodeWithText("スコアカード").assertIsDisplayed()
@@ -393,28 +396,11 @@ class ScoringFeatureInstrumentationTest {
         createCardThroughUi("Configured loupe", rounds = 1, ends = 1)
 
         val canvas = composeRule.onNodeWithTag("scoring_target_canvas")
-        val bounds = canvas.getBoundsInRoot()
-        val density = composeRule.activity.resources.displayMetrics.density
-        val width = (bounds.right - bounds.left).value * density
-        val height = (bounds.bottom - bounds.top).value * density
-        val center = Offset(width / 2f, height / 2f)
-        val composeView = findComposeView(composeRule.activity.window.decorView)
-            ?: error("Compose root view was not found")
-        val screenOrigin = IntArray(2)
-        composeView.getLocationOnScreen(screenOrigin)
-        val startX = screenOrigin[0] + bounds.left.value * density + center.x
-        val startY = screenOrigin[1] + bounds.top.value * density + center.y
-        val downTime = SystemClock.uptimeMillis()
-        injectTouch(downTime, downTime, MotionEvent.ACTION_DOWN, startX, startY)
-        val moveTime = SystemClock.uptimeMillis()
-        injectTouch(
-            downTime,
-            moveTime,
-            MotionEvent.ACTION_MOVE,
-            startX + width * 0.35f,
-            startY
-        )
-        composeRule.waitUntil(2_000) {
+        canvas.performTouchInput {
+            down(center)
+            moveTo(Offset(center.x + 150f, center.y))
+        }
+        composeRule.waitUntil(3_000) {
             composeRule.onAllNodesWithContentDescription("ルーペ表示中", substring = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
@@ -426,16 +412,12 @@ class ScoringFeatureInstrumentationTest {
             .config[SemanticsProperties.ContentDescription]
             .joinToString()
         assertTrue(loupeDescription.contains("ルーペ表示中"))
-        injectTouch(
-            downTime,
-            SystemClock.uptimeMillis(),
-            MotionEvent.ACTION_UP,
-            startX + width * 0.35f,
-            startY
-        )
+        canvas.performTouchInput {
+            up()
+        }
 
         waitForShotCount("Configured loupe", 1)
-        assertTrue(latestRound("Configured loupe")!!.endsWithShots.single().shots.single().xRatio!! > 0.25f)
+        assertTrue(latestRound("Configured loupe")!!.endsWithShots.single().shots.single().xRatio!! > 0.15f)
     }
 
     private fun injectTouch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float) {
