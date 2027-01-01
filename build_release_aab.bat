@@ -40,10 +40,10 @@ if not exist "%AAB_SRC%" (
 
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
 
-for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value') do set "dt=%%I"
-set "YYYY=%dt:~0,4%"
-set "MM=%dt:~4,2%"
-set "DD=%dt:~6,2%"
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "TODAY=%%i"
+set "YYYY=%TODAY:~0,4%"
+set "MM=%TODAY:~4,2%"
+set "DD=%TODAY:~6,2%"
 set "AAB_DST=%OUT_DIR%\Score_release_%YYYY%%MM%%DD%.aab"
 
 copy /Y "%AAB_SRC%" "%AAB_DST%" > NUL
