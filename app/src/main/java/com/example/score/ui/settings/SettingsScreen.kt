@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +75,7 @@ fun SettingsScreen(
     val statusMessage by viewModel.statusMessage.collectAsState()
     val isImporting by viewModel.isImporting.collectAsState()
     val pendingCsvContent by viewModel.pendingExportCsvContent.collectAsState()
+    val importingMessage by viewModel.importingMessage.collectAsState()
     val context = LocalContext.current
 
     var showDeleteAllDialog by remember { mutableStateOf(false) }
@@ -247,7 +249,8 @@ fun SettingsScreen(
                         Slider(
                             value = loupeMagnification,
                             onValueChange = { viewModel.setLoupeMagnification(it) },
-                            valueRange = 2.0f..10.0f
+                            valueRange = 2.0f..10.0f,
+                            modifier = Modifier.testTag("loupe_magnification_slider")
                         )
                     }
                 }
@@ -410,7 +413,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("MyTargetsのデータを解析・インポートしています。\nしばらくお待ちください...", fontSize = 13.sp)
+                    Text(importingMessage, fontSize = 13.sp)
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -453,6 +456,7 @@ private fun MarkColorSetting(
                         .clip(CircleShape)
                         .background(Color(option.argb))
                         .clickable { onColorSelected(option.argb) }
+                        .testTag("bow_mark_color_${bowType}_${option.name}")
                         .border(
                             width = if (isSelected) 2.5.dp else 1.dp,
                             color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,

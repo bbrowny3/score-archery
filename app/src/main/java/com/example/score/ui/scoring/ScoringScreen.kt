@@ -85,7 +85,7 @@ fun ScoringScreen(
     val averageScore = if (totalShotsCount > 0) totalScore.toFloat() / totalShotsCount else 0f
     val currentEndTotal = currentShots.sumOf { it.getScoreValue(currentRound) }
 
-    val gameTitle = if (totalGames > 1) "R${currentGameIndex + 1}/$totalGames" else ""
+    val gameTitle = if (totalGames > 1) "${currentRound.roundTitle} (${currentRound.gameNumber}/$totalGames)" else ""
     val headerTitle = listOfNotNull(
         roundData?.distance ?: "70m",
         if (gameTitle.isNotEmpty()) gameTitle else null,

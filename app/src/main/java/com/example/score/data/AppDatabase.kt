@@ -17,7 +17,7 @@ import kotlin.math.sqrt
         End::class,
         Shot::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -36,7 +36,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "score_archery.db"
-                ).addMigrations(MIGRATION_6_7)
+                ).addMigrations(MIGRATION_6_7, MIGRATION_7_8)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance
@@ -98,6 +98,13 @@ abstract class AppDatabase : RoomDatabase() {
                         db.update("shots", 0, values, "id = ?", arrayOf<Any?>(shot.id))
                     }
                 }
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE rounds ADD COLUMN roundTitle TEXT NOT NULL DEFAULT 'Round 1'")
+                db.execSQL("UPDATE rounds SET roundTitle = 'Round ' || gameNumber")
             }
         }
 

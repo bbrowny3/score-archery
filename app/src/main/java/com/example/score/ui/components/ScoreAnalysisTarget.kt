@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -368,6 +371,15 @@ fun ScoreAnalysisTarget(
             .fillMaxWidth()
             .aspectRatio(1f)
             .padding(16.dp)
+            .testTag("analysis_target_canvas")
+            .semantics {
+                contentDescription = buildString {
+                    append("解析的面、ショット数 ${renderShots.size}")
+                    if (hasRealCoords) {
+                        append(if (isGroupingCorrectionOn) "、重心補正あり" else "、重心マーカー表示")
+                    }
+                }
+            }
     ) {
         val cx = size.width / 2f
         val cy = size.height / 2f

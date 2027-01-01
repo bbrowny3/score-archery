@@ -206,6 +206,7 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                     arrowsPerEnd = arrowsPerEnd,
                     totalEnds = totalEnds,
                     gameNumber = i,
+                    roundTitle = roundTitles.getOrNull(i - 1)?.ifBlank { "Round $i" } ?: "Round $i",
                     distance = distance,
                     bowType = bowType
                 )
@@ -250,7 +251,8 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                         bowType,
                         targetType,
                         arrowsPerEnd,
-                        totalEnds
+                        totalEnds,
+                        roundTitles.getOrNull(i - 1)?.ifBlank { "Round $i" } ?: "Round $i"
                     )
                 } else {
                     val newRound = Round(
@@ -259,6 +261,7 @@ class ScoringViewModel(application: Application) : AndroidViewModel(application)
                         arrowsPerEnd = arrowsPerEnd,
                         totalEnds = totalEnds,
                         gameNumber = i,
+                        roundTitle = roundTitles.getOrNull(i - 1)?.ifBlank { "Round $i" } ?: "Round $i",
                         distance = distance,
                         bowType = bowType
                     )

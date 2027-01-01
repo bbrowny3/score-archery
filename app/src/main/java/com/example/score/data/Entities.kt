@@ -1,6 +1,7 @@
 package com.example.score.data
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -39,6 +40,8 @@ data class Round(
     val arrowsPerEnd: Int = 6,
     val totalEnds: Int = 6,
     val gameNumber: Int = 1,
+    @ColumnInfo(defaultValue = "'Round 1'")
+    val roundTitle: String = "Round 1",
     val bowType: String = "RC" // "RC", "CP", "BB"
 )
 

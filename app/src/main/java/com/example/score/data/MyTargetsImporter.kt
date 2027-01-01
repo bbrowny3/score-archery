@@ -215,6 +215,7 @@ object MyTargetsImporter {
                     val newRoundId = scoreDao.insertRound(
                         Round(
                             sessionId = newSessionId,
+                            roundTitle = "Round $currentGameNumber",
                             targetType = targetType,
                             arrowsPerEnd = arrowsPerEnd,
                             totalEnds = totalEnds,

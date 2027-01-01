@@ -4,7 +4,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.score.data.AppDatabase
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,36 +22,47 @@ class ScoringAppUiTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+    private val dao by lazy {
+        AppDatabase.getInstance(
+            InstrumentationRegistry.getInstrumentation().targetContext
+        ).scoreDao()
+    }
+
+    @Before
+    fun clearSessions() {
+        runBlocking { dao.deleteAllSessions() }
+        composeTestRule.waitForIdle()
+    }
+
     @Test
-    fun testAppLaunchAndHistoryScreen() {
-        // Slow motion pause so user can watch History Screen
-        Thread.sleep(2000)
+    fun appLaunchShowsEmptyHistoryAndCreateRoundOptions() {
         composeTestRule.onNodeWithText("スコア記録").assertIsDisplayed()
-        Thread.sleep(1000)
-    }
-
-    @Test
-    fun testNavigateToCreateRoundScreenAndVerifyOptions() {
-        // Slow motion pause on History Screen before tap
-        Thread.sleep(2000)
-
-        // Auto-tap '+' FAB
+        composeTestRule.onNodeWithText("条件に一致するスコアはありません").assertIsDisplayed()
         composeTestRule.onNodeWithText("+").performClick()
-
-        // Slow motion pause on CreateRoundScreen so user can watch transition
-        Thread.sleep(2500)
         composeTestRule.onNodeWithText("新規スコアカードの作成").assertIsDisplayed()
-        composeTestRule.onNodeWithText("スコアカード構成").assertIsDisplayed()
+        composeTestRule.onNodeWithText("スコアカード構成").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("スコア記録を開始").assertIsDisplayed()
-        Thread.sleep(2000)
     }
 
     @Test
-    fun testRoundCountInputValidation() {
-        // Tap '+' FAB to open CreateRoundScreen
+    fun roundCountInputCreatesExactlyTwoRoundsAndConfiguredEnds() {
         composeTestRule.onNodeWithText("+").performClick()
+        composeTestRule.onNodeWithText("End数").performScrollTo().performTextReplacement("2")
+        composeTestRule.onNodeWithText("ラウンド数").performScrollTo().performTextReplacement("2")
+        composeTestRule.onNodeWithText("ラウンド 2 タイトル").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("スコア記録を開始").performClick()
 
-        // Verify Round Count input field exists and displays initial value
-        composeTestRule.onNodeWithText("ラウンド数").assertIsDisplayed()
+        composeTestRule.waitUntil(10_000) {
+            runBlocking {
+                dao.getAllSessionsWithRoundsAndEndsSync()
+                    .any { item ->
+                        item.roundsWithEnds.size == 2 &&
+                            item.roundsWithEnds.all { it.endsWithShots.size == 2 }
+                    }
+            }
+        }
+        val saved = runBlocking { dao.getAllSessionsWithRoundsAndEndsSync().last() }
+        assertEquals(2, saved.roundsWithEnds.size)
+        assertEquals(listOf(2, 2), saved.roundsWithEnds.map { it.endsWithShots.size })
     }
 }

@@ -66,8 +66,8 @@ interface ScoreDao {
     @Query("DELETE FROM training_sessions")
     suspend fun deleteAllSessions()
 
-    @Query("UPDATE rounds SET distance = :distance, bowType = :bowType, targetType = :targetType, arrowsPerEnd = :arrowsPerEnd, totalEnds = :totalEnds WHERE id = :roundId")
-    suspend fun updateRoundFields(roundId: Long, distance: String, bowType: String, targetType: TargetType, arrowsPerEnd: Int, totalEnds: Int)
+    @Query("UPDATE rounds SET distance = :distance, bowType = :bowType, targetType = :targetType, arrowsPerEnd = :arrowsPerEnd, totalEnds = :totalEnds, roundTitle = :roundTitle WHERE id = :roundId")
+    suspend fun updateRoundFields(roundId: Long, distance: String, bowType: String, targetType: TargetType, arrowsPerEnd: Int, totalEnds: Int, roundTitle: String)
 
     @Query("UPDATE training_sessions SET title = :title, dateMillis = :dateMillis WHERE id = :sessionId")
     suspend fun updateSessionFields(sessionId: Long, title: String, dateMillis: Long)

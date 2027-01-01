@@ -216,6 +216,7 @@ object CsvExportImportHelper {
                     Round(
                         sessionId = sessionId,
                         gameNumber = row.gameNumber,
+                        roundTitle = "Round ${row.gameNumber}",
                         distance = row.distance,
                         bowType = row.bowType,
                         targetType = row.targetType,

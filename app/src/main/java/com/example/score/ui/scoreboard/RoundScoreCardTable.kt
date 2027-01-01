@@ -73,7 +73,7 @@ internal fun RoundScoreCardTable(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Round ${round.gameNumber} (${round.distance})",
+                    text = "${round.roundTitle} (${round.distance})",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     color = Color.White

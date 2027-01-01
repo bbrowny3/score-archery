@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,6 +26,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -111,6 +114,14 @@ fun TargetCanvas(
             .fillMaxWidth()
             .aspectRatio(1f)
             .padding(16.dp)
+            .testTag("scoring_target_canvas")
+            .semantics {
+                contentDescription = buildString {
+                    append("的面キャンバス、拡大率 ${scale}倍")
+                    append("、ルーペ設定倍率 ${loupeMagnification}倍")
+                    if (isDragging) append("、ルーペ表示中")
+                }
+            }
             .pointerInput(targetType, arrowsPerEnd, bowType, distance) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     if (!isDragging) {

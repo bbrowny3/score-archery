@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -119,7 +120,7 @@ fun CreateRoundScreen(
 
     val initialRoundTitles = remember(editing) {
         if (editing != null && editing.roundsWithEnds.isNotEmpty()) {
-            editing.roundsWithEnds.map { "Round ${it.round.gameNumber}" }
+            editing.roundsWithEnds.map { it.round.roundTitle }
         } else {
             List(defaultGames) { i -> "Round ${i + 1}" }
         }
@@ -254,7 +255,9 @@ fun CreateRoundScreen(
                         OutlinedTextField(
                             value = title,
                             onValueChange = { title = it },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("session_title_input"),
                             singleLine = true,
                             textStyle = TextStyle(fontSize = 14.sp)
                         )

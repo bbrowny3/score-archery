@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -174,7 +175,7 @@ fun ScoreAnalysisScreen(
                         FilterChip(
                             selected = (selectedRoundIndex == idx),
                             onClick = { selectedRoundIndex = idx },
-                            label = { Text("Round ${roundWithEnds.round.gameNumber}", fontSize = 11.sp) },
+                            label = { Text(roundWithEnds.round.roundTitle, fontSize = 11.sp) },
                             modifier = Modifier.height(30.dp)
                         )
                     }
@@ -329,7 +330,8 @@ fun ScoreAnalysisScreen(
                                 )
                                 Switch(
                                     checked = isGroupingCorrectionOn,
-                                    onCheckedChange = { isGroupingCorrectionOn = it }
+                                    onCheckedChange = { isGroupingCorrectionOn = it },
+                                    modifier = Modifier.testTag("grouping_correction_switch")
                                 )
                             }
                         }
